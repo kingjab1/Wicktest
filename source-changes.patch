@@ -3776,10 +3776,10 @@ index 0000000..71d4c4a
 +export default IconsPanel;
 diff --git a/src/Editor/Modals/MyWork/MyWork.jsx b/src/Editor/Modals/MyWork/MyWork.jsx
 new file mode 100644
-index 0000000..94793a9
+index 0000000..8fcccaf
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/MyWork.jsx
-@@ -0,0 +1,782 @@
+@@ -0,0 +1,930 @@
 +/*
 + * My Work: student logins (class + picture + PIN), online saves, and teacher
 + * mode (classes, login cards, Learn publishing, Class Sounds).
@@ -3830,6 +3830,7 @@ index 0000000..94793a9
 +      tab: 'work', projects: null, saveTitle: '', confirmDelete: null,
 +      // teacher
 +      teacherClasses: null, selectedClass: null, pins: {}, newClassName: '', addCount: 5,
++      editingCode: false, codeDraft: '',
 +      classProjects: null, learnItems: null, principles: [],
 +      learnForm: { cloudId: null, title: '', description: '', principles: [], replaceFile: true },
 +      sounds: null, soundName: '', playing: null,
@@ -3838,6 +3839,7 @@ index 0000000..94793a9
 +  }
 +
 +  componentDidMount () {
++    window.addEventListener('keydown', this.pinKeyDown);
 +    cloud.enabled().then(on => {
 +      this.setState({ enabled: !!on });
 +      if (on) this.unsub = cloud.onUserChange(user => this.setState({ user: user }, () => this.props.open && this.refresh()));
@@ -3846,6 +3848,15 @@ index 0000000..94793a9
 +
 +  componentWillUnmount () {
 +    if (this.unsub) this.unsub();
++    window.removeEventListener('keydown', this.pinKeyDown);
++  }
++
++  /** A keyboard works on the PIN screen too: numbers, delete, and Enter to sign in. */
++  pinKeyDown = (e) => {
++    if (!this.props.open || this.state.step !== 'pin' || this.state.user) return;
++    if (/^[0-9]$/.test(e.key)) { this.pressKey(e.key); e.preventDefault(); }
++    else if (e.key === 'Backspace') { this.pressKey('back'); e.preventDefault(); }
++    else if (e.key === 'Enter') { this.submitPin(); e.preventDefault(); }
 +  }
 +
 +  componentDidUpdate (prevProps) {
@@ -3941,11 +3952,14 @@ index 0000000..94793a9
 +    if (k === 'back') { this.setState({ pin: this.state.pin.slice(0, -1), error: null }); return; }
 +    let pin = (this.state.pin + k).slice(0, 4);
 +    this.setState({ pin: pin, error: null });
-+    if (pin.length === 4) {
-+      this.run(() => cloud.studentSignIn(this.state.cls.id, this.state.label, pin))
-+        .then(() => this.setState({ step: 'class', pin: '', tab: 'work' }))
-+        .catch(() => this.setState({ pin: '' }));
-+    }
++  }
++
++  submitPin = () => {
++    let pin = this.state.pin;
++    if (this.state.busy || pin.length !== 4) return;
++    this.run(() => cloud.studentSignIn(this.state.cls.id, this.state.label, pin))
++      .then(() => this.setState({ step: 'class', pin: '', tab: 'work' }))
++      .catch(() => this.setState({ pin: '' }));
 +  }
 +
 +  teacherSignIn = (e) => {
@@ -4023,13 +4037,28 @@ index 0000000..94793a9
 +  }
 +
 +  selectClass = (id) => {
-+    this.setState({ selectedClass: id, pins: {}, classProjects: null, confirmDelete: null });
++    this.setState({ selectedClass: id, pins: {}, classProjects: null, confirmDelete: null, editingCode: false });
 +    cloud.getClassSecrets(id).then(pins => this.setState({ pins: pins })).catch(() => {});
 +    this.loadClassProjects(id);
 +  }
 +
 +  loadClassProjects = (id) => {
 +    cloud.listProjects({ classId: id }).then(p => this.setState({ classProjects: p })).catch(() => {});
++  }
++
++  startCodeEdit = (cls) => this.setState({ editingCode: true, codeDraft: cls.id, error: null })
++
++  saveCode = (e) => {
++    e.preventDefault();
++    let oldId = this.state.selectedClass;
++    let next = cloud.normalizeCode(this.state.codeDraft);
++    if (next === oldId) { this.setState({ editingCode: false }); return; }
++    this.run(() => cloud.changeClassCode(oldId, next),
++      'The class code is now ' + next + '. Reprint the login cards: the old code no longer works.').then(id => {
++      this.setState({ editingCode: false, selectedClass: id });
++      this.loadTeacherClasses();
++      this.selectClass(id);
++    }).catch(() => {});
 +  }
 +
 +  createClass = (e) => {
@@ -4218,6 +4247,9 @@ index 0000000..94793a9
 +              k === '' ? <span key={i} /> :
 +                <button key={i} className='mywork-key' disabled={busy} onClick={() => this.pressKey(k)}>{k === 'back' ? '⌫' : k}</button>)}
 +          </div>
++          <button className='mywork-primary mywork-pin-go' disabled={busy || pin.length !== 4} onClick={this.submitPin}>
++            {busy ? 'Signing in...' : 'Sign in'}
++          </button>
 +        </div>
 +      );
 +    }
@@ -4335,6 +4367,89 @@ index 0000000..94793a9
 +    );
 +  }
 +
++  /** Check that each file is a .wick project. Returns [{title, blob}] and the names that weren't. */
++  readWickFiles = async (files) => {
++    let items = [];
++    let bad = [];
++    for (let file of files) {
++      try {
++        let zip = await window.JSZip.loadAsync(file);
++        if (!zip.file('project.json')) throw new Error('not-wick');
++        items.push({ title: file.name.replace(/\.wick$/i, '').trim().slice(0, 60) || 'Untitled', thumb: null,
++          blob: new Blob([file], { type: 'application/zip' }) });
++      } catch (err) {
++        bad.push(file.name);
++      }
++    }
++    return { items, bad };
++  }
++
++  /** Teacher: give copies of work to one student, or to everyone in the class (student = null). */
++  giveWork = (student, getItems) => {
++    let cls = (this.state.teacherClasses || []).find(c => c.id === this.state.selectedClass);
++    if (!cls) return;
++    let targets = student ? [student] : (cls.students || []);
++    if (!targets.length) { this.setState({ error: 'This class has no students yet. Add students first.' }); return; }
++    let given = 0;
++    let bad = [];
++    this.run(async () => {
++      let got = await getItems();
++      bad = got.bad || [];
++      for (let item of got.items) {
++        for (let t of targets) {
++          await cloud.giveProject({ student: t, classId: cls.id, title: item.title, thumb: item.thumb, blob: item.blob });
++          given++;
++        }
++      }
++    }).then(() => {
++      let n = targets.length;
++      if (given) {
++        this.props.toast(student
++          ? 'Gave ' + student.label + ' ' + (given === 1 ? 'a copy' : given + ' animations') + '. It\'s in their My Work.'
++          : 'Gave all ' + n + (n === 1 ? ' student' : ' students') + ' a copy. It\'s in their My Work.', 'success');
++      }
++      if (bad.length) this.setState({ error: "Couldn't use: " + bad.join(', ') + '. Only .wick project files work.' });
++      this.loadClassProjects(cls.id);
++    }).catch(() => {});
++  }
++
++  giveFiles = (e, student) => {
++    let files = Array.from(e.target.files || []);
++    e.target.value = '';
++    if (!files.length) return;
++    this.giveWork(student, () => this.readWickFiles(files));
++  }
++
++  giveOpenAnimation = (student) => {
++    this.giveWork(student, () => this.props.getProjectForCloud().then(p => ({ items: [{ title: p.title || 'Untitled', thumb: p.thumb, blob: p.blob }] })));
++  }
++
++  /** Add .wick files from this device to My Work, one saved animation each. */
++  uploadWickFiles = (e) => {
++    let files = Array.from(e.target.files || []);
++    e.target.value = '';
++    if (!files.length) return;
++    let added = 0;
++    let failed = [];
++    this.run(async () => {
++      let got = await this.readWickFiles(files);
++      failed = got.bad;
++      for (let item of got.items) {
++        try {
++          await cloud.saveProject({ id: null, title: item.title, thumb: null, blob: item.blob });
++          added++;
++        } catch (err) {
++          console.error(err);
++          failed.push(item.title + (/too-big/.test(err.code || err.message || '') ? ' (too big)' : ''));
++        }
++      }
++    }).then(() => {
++      if (added) this.props.toast('Added ' + added + (added === 1 ? ' animation' : ' animations') + ' to My Work.', 'success');
++      if (failed.length) this.setState({ error: "Couldn't add: " + failed.join(', ') + ". Only .wick project files work." });
++      this.loadProjects();
++    }).catch(() => {});
++  }
++
 +  renderWork () {
 +    let { projects, saveTitle, busy } = this.state;
 +    let uuid = this.props.getProjectUuid ? this.props.getProjectUuid() : null;
@@ -4351,6 +4466,13 @@ index 0000000..94793a9
 +              </React.Fragment>
 +            : <button className='mywork-primary' disabled={busy} onClick={() => this.save(true)}>Save to My Work</button>}
 +        </div>
++        <div className='mywork-row mywork-upload-row'>
++          <label className={'mywork-secondary mywork-file' + (busy ? ' mywork-disabled' : '')}>
++            Upload .wick files
++            <input type='file' multiple disabled={busy} onChange={this.uploadWickFiles} />
++          </label>
++          <span className='mywork-hint'>Add animations you made before. Each file becomes its own saved animation.</span>
++        </div>
 +        {busy && <div className='mywork-status'>Working...</div>}
 +        {!projects && <div className='mywork-empty'>Loading...</div>}
 +        {projects && projects.length === 0 && <div className='mywork-empty'>Nothing saved yet. Name your animation and tap Save.</div>}
@@ -4360,7 +4482,7 @@ index 0000000..94793a9
 +  }
 +
 +  renderClasses () {
-+    let { teacherClasses, selectedClass, pins, newClassName, addCount, classProjects, busy, confirmDelete } = this.state;
++    let { teacherClasses, selectedClass, pins, newClassName, addCount, classProjects, busy, confirmDelete, editingCode, codeDraft } = this.state;
 +    let cls = (teacherClasses || []).find(c => c.id === selectedClass);
 +    return (
 +      <div className='mywork-split'>
@@ -4383,13 +4505,35 @@ index 0000000..94793a9
 +                <div className='mywork-heading'>{cls.name}</div>
 +                <button className='mywork-secondary' onClick={this.printCards} disabled={!(cls.students || []).length}>Print login cards</button>
 +              </div>
-+              <div className='mywork-class-code'>Class code <b>{cls.id}</b><span>Students type this to find the class.</span></div>
++              {!editingCode
++                ? <div className='mywork-class-code'>Class code <b>{cls.id}</b>
++                    <button className='mywork-small' disabled={busy} onClick={() => this.startCodeEdit(cls)}>Change</button>
++                    <span>Students type this to find the class.</span></div>
++                : <form className='mywork-class-code mywork-code-edit' onSubmit={this.saveCode}>
++                    <span className='mywork-code-label'>New class code</span>
++                    <input className='mywork-input mywork-code-input' value={codeDraft} maxLength={12} autoFocus
++                      autoCapitalize='characters' autoCorrect='off' autoComplete='off' spellCheck='false' aria-label='New class code'
++                      onChange={e => this.setState({ codeDraft: cloud.normalizeCode(e.target.value) })} />
++                    <button className='mywork-primary' type='submit' disabled={busy || codeDraft.length < 4}>Save</button>
++                    <button className='mywork-secondary' type='button' disabled={busy} onClick={() => this.setState({ editingCode: false })}>Cancel</button>
++                    <span>4 to 12 letters or numbers. Old login cards stop working, so reprint them after.</span>
++                  </form>}
 +              <div className='mywork-row'>
 +                <span>Add</span>
 +                <input className='mywork-input mywork-number' type='number' min='1' max='40' value={addCount}
 +                  onChange={e => this.setState({ addCount: e.target.value })} />
 +                <span>students</span>
 +                <button className='mywork-primary' disabled={busy} onClick={this.addStudents}>Add</button>
++              </div>
++              <div className='mywork-row mywork-give-row'>
++                <span className='mywork-give-label'>Give every student a copy:</span>
++                <label className={'mywork-secondary mywork-file' + (busy || !(cls.students || []).length ? ' mywork-disabled' : '')}>
++                  Upload .wick file
++                  <input type='file' multiple disabled={busy} onChange={e => this.giveFiles(e, null)} />
++                </label>
++                <button className='mywork-secondary' disabled={busy || !(cls.students || []).length} onClick={() => this.giveOpenAnimation(null)}>
++                  The animation open now
++                </button>
 +              </div>
 +              {busy && <div className='mywork-status'>Working...</div>}
 +              <div className='mywork-students'>
@@ -4400,6 +4544,10 @@ index 0000000..94793a9
 +                      <Picture label={s.label} size={40} />
 +                      <span className='mywork-student-name'>{s.label}</span>
 +                      <span className='mywork-student-pin'>{pins[s.label] || '····'}</span>
++                      <label className={'mywork-small mywork-file' + (busy ? ' mywork-disabled' : '')} title={'Upload a .wick file into ' + s.label + "'s My Work"}>
++                        Give file
++                        <input type='file' multiple disabled={busy} onChange={e => this.giveFiles(e, s)} />
++                      </label>
 +                      <button className='mywork-small' disabled={busy} onClick={() => this.resetPin(s.label)}>New PIN</button>
 +                      <button className={'mywork-small mywork-danger' + (confirming ? ' mywork-confirm' : '')} disabled={busy}
 +                        onClick={() => this.removeStudent(s.label)}>{confirming ? 'Tap to remove' : 'Remove'}</button>
@@ -4564,10 +4712,10 @@ index 0000000..94793a9
 +export default MyWork;
 diff --git a/src/Editor/Modals/MyWork/_mywork.scss b/src/Editor/Modals/MyWork/_mywork.scss
 new file mode 100644
-index 0000000..f790c81
+index 0000000..35c82ea
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/_mywork.scss
-@@ -0,0 +1,469 @@
+@@ -0,0 +1,487 @@
 +@import 'Editor/_wickbrand.scss';
 +
 +.mywork-modal-body {
@@ -5037,6 +5185,24 @@ index 0000000..f790c81
 +  .icon-drawing-save { background: #1d1630; color: #fff; }
 +  .icon-drawing-cancel { background: rgba(255, 255, 255, 0.55); color: #1d1630; }
 +}
++
++/* Sign in button under the PIN pad */
++.mywork-pin-go { margin-top: 14px; min-width: 248px; height: 52px; font-size: 20px; }
++
++/* Changing the class code */
++.mywork-class-code .mywork-small { margin-left: 8px; }
++.mywork-code-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
++.mywork-code-edit .mywork-code-input { width: 150px; text-transform: uppercase; font-family: monospace; font-size: 18px; }
++.mywork-code-edit span { flex-basis: 100%; }
++.mywork-code-edit .mywork-code-label { flex-basis: auto; font-weight: bold; }
++
++/* Upload .wick files row */
++.mywork-upload-row { flex-wrap: wrap; gap: 8px; margin: 4px 0 8px 0; }
++.mywork-upload-row .mywork-hint { margin: 0; }
++
++/* Giving work to students */
++.mywork-give-row { flex-wrap: wrap; gap: 8px; margin: 6px 0 10px 0; }
++.mywork-give-label { font-weight: bold; }
 diff --git a/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx b/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx
 new file mode 100644
 index 0000000..1ec5b02
@@ -6642,10 +6808,10 @@ index f156841..8a781f0 100644
  .mobile-menu-overlay {
 diff --git a/src/cloud/cloud.js b/src/cloud/cloud.js
 new file mode 100644
-index 0000000..06be3fc
+index 0000000..6819385
 --- /dev/null
 +++ b/src/cloud/cloud.js
-@@ -0,0 +1,517 @@
+@@ -0,0 +1,579 @@
 +/*
 + * Cloud saves, student logins and Learn publishing, backed by Firebase
 + * (Authentication + Cloud Firestore, both on the free Spark plan).
@@ -7034,6 +7200,43 @@ index 0000000..06be3fc
 +    if (s) await db.collection('students').doc(s.uid).delete();
 +  },
 +
++  /**
++   * Gives a class a new code. Everything moves over: students, PINs and saved work.
++   * Old login cards stop working. Returns the new code.
++   */
++  async changeClassCode (oldId, newCode) {
++    newCode = normalizeCode(newCode);
++    if (newCode.length < 4 || newCode.length > 12) throw new Error('code-bad');
++    if (B()) return B().changeClassCode(oldId, newCode);
++    if (newCode === oldId) return oldId;
++    let oldRef = db.collection('classes').doc(oldId);
++    let old = await oldRef.get();
++    if (!old.exists) throw new Error('no-class');
++    let data = old.data();
++    let newRef = db.collection('classes').doc(newCode);
++    if ((await newRef.get()).exists) throw new Error('code-taken');
++    await newRef.set(Object.assign({}, data, { code: newCode }));
++    // Saved work first: if the online rules are too old to allow this, stop before anything else changes.
++    let projects = await db.collection('projects').where('classId', '==', oldId).where('teacher', '==', currentUser.uid).get();
++    let moved = [];
++    try {
++      for (let d of projects.docs) { await d.ref.update({ classId: newCode }); moved.push(d.ref); }
++    } catch (e) {
++      for (let ref of moved) await ref.update({ classId: oldId }).catch(() => {});
++      await newRef.delete().catch(() => {});
++      if (/permission/i.test(e.code || e.message || '')) throw new Error('rules-outdated');
++      throw e;
++    }
++    let secrets = await db.collection('classSecrets').doc(oldId).get();
++    await db.collection('classSecrets').doc(newCode).set(secrets.exists ? secrets.data() : { teacher: currentUser.uid, pins: {} });
++    for (let st of (data.students || [])) {
++      if (st.uid) await db.collection('students').doc(st.uid).update({ classId: newCode }).catch(() => {});
++    }
++    await db.collection('classSecrets').doc(oldId).delete().catch(() => {});
++    await oldRef.delete();
++    return newCode;
++  },
++
 +  async renameClass (classId, name) {
 +    if (B()) return B().renameClass(classId, name);
 +    await db.collection('classes').doc(classId).update({ name: name });
@@ -7057,11 +7260,31 @@ index 0000000..06be3fc
 +  /** Saves a project. Pass id to overwrite one of your own. Returns the id. */
 +  async saveProject ({ id, title, thumb, blob }) {
 +    if (B()) return B().saveProject({ id, title, thumb, blob });
++    if (currentUser.role === 'student') {
++      // The teacher may have changed the class code since this student signed in.
++      let me = await db.collection('students').doc(currentUser.uid).get().catch(() => null);
++      if (me && me.exists && me.data().classId) currentUser.classId = me.data().classId;
++    }
 +    let ref = id ? db.collection('projects').doc(id) : db.collection('projects').doc();
 +    let meta = { owner: currentUser.uid, title: title || 'Untitled', thumb: thumb || null,
 +      classId: currentUser.classId || null, label: currentUser.label || 'Teacher',
 +      teacher: currentUser.role === 'student' ? currentUser.teacher : currentUser.uid };
 +    return writeChunked(ref, meta, blob);
++  },
++
++  /** Teacher: put a copy of a project in one student's My Work. Returns the new id. */
++  async giveProject ({ student, classId, title, thumb, blob }) {
++    if (B()) return B().giveProject({ student, classId, title, thumb, blob });
++    if (!student || !student.uid) throw new Error('not-found');
++    let ref = db.collection('projects').doc();
++    let meta = { owner: student.uid, title: title || 'Untitled', thumb: thumb || null, classId: classId,
++      label: student.label, teacher: currentUser.uid, fromTeacher: true };
++    try {
++      return await writeChunked(ref, meta, blob);
++    } catch (e) {
++      if (/permission/i.test(e.code || e.message || '')) throw new Error('rules-outdated-give');
++      throw e;
++    }
 +  },
 +
 +  loadProject (id) { return B() ? B().loadProject(id) : readChunked(db.collection('projects').doc(id)); },
@@ -7143,6 +7366,11 @@ index 0000000..06be3fc
 +  message (e) {
 +    let code = (e && (e.code || e.message)) || '';
 +    if (/icon-too-big/.test(code)) return 'That picture is too big for an icon. Try an SVG, or a smaller picture.';
++    if (/code-taken/.test(code)) return 'Another class already uses that code. Try a different one.';
++    if (/code-bad/.test(code)) return 'A class code needs 4 to 12 letters or numbers.';
++    if (/rules-outdated-give/.test(code)) return 'The online rules need updating before you can give students work. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules), publish, and try again.';
++    if (/rules-outdated/.test(code)) return 'The online rules need updating before class codes can change. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules), publish, and try again.';
++    if (/not-wick/.test(code)) return "That file isn't a Wick or Keyflame project (.wick).";
 +    if (/no-class/.test(code)) return "There's no class with that code. Check the code on your card and try again.";
 +    if (/wrong-password|invalid-credential|invalid-login|user-not-found|not-found/.test(code)) return "That didn't match. Try again, or ask your teacher.";
 +    if (/popup-closed-by-user|cancelled-popup-request/.test(code)) return null;

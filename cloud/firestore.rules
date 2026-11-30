@@ -25,6 +25,10 @@ service cloud.firestore {
     function ownsClass(classId) {
       return isTeacher() && dataAt(/databases/$(database)/documents/classes/$(classId)).teacher == me();
     }
+    function isMyStudent(uid) {
+      return exists(/databases/$(database)/documents/students/$(uid))
+        && dataAt(/databases/$(database)/documents/students/$(uid)).teacher == me();
+    }
     function studentEmail() {
       return request.auth.token.email != null && request.auth.token.email.matches('.*@student[.]animate[.]invalid$');
     }
@@ -74,10 +78,13 @@ service cloud.firestore {
       // resource == null lets the app check whether a new project already exists.
       allow read: if isAdmin()
         || (signedIn() && (resource == null || resource.data.owner == me() || resource.data.teacher == me()));
-      allow create: if signedIn() && request.resource.data.owner == me() && (
-          (isStudent() && request.resource.data.classId == studentInfo().classId
+      allow create: if signedIn() && (
+          (request.resource.data.owner == me() && isStudent() && request.resource.data.classId == studentInfo().classId
             && request.resource.data.teacher == studentTeacher())
-          || (isTeacher() && request.resource.data.teacher == me()));
+          || (isTeacher() && request.resource.data.teacher == me()
+            // a teacher giving work to one of their students
+            && (request.resource.data.owner == me() || (isMyStudent(request.resource.data.owner)
+              && request.resource.data.classId == dataAt(/databases/$(database)/documents/students/$(request.resource.data.owner)).classId))));
       allow update: if isAdmin()
         // the owner saving again
         || (signedIn() && resource.data.owner == me() && request.resource.data.owner == me()
@@ -91,7 +98,7 @@ service cloud.firestore {
 
       match /chunks/{chunk} {
         allow read: if canSeeProject();
-        allow write: if isAdmin() || (signedIn() && project().owner == me());
+        allow write: if isAdmin() || (signedIn() && (project().owner == me() || (isTeacher() && project().teacher == me())));
       }
     }
 
