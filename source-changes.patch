@@ -3612,6 +3612,244 @@ index b3f225d..a6f82a1 100644
            project={this.props.project}
            importFileAsAsset={this.props.importFileAsAsset}
            builtinPreviews={this.props.builtinPreviews}
+diff --git a/src/Editor/Modals/MyWork/AvatarEditor.jsx b/src/Editor/Modals/MyWork/AvatarEditor.jsx
+new file mode 100644
+index 0000000..21e4d42
+--- /dev/null
++++ b/src/Editor/Modals/MyWork/AvatarEditor.jsx
+@@ -0,0 +1,232 @@
++/*
++ * A student's own picture: pick an animal and a background color, or draw a little doodle of themselves.
++ */
++
++import React, { Component } from 'react';
++import cloud from 'cloud/cloud';
++
++const SIZE = 240;        // drawing area on screen (CSS pixels)
++const OUT = 200;         // saved picture size (pixels)
++const PEN_COLORS = ['#222222', '#ffffff', '#e03131', '#f76707', '#fab005', '#2f9e44', '#1c7ed6', '#7048e8', '#e64980', '#8d5524', '#c68642', '#f1c27d'];
++const BACKGROUNDS = ['#ffffff', '#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#b197fc', '#f783ac', '#ced4da', '#343a40'];
++const PEN_SIZES = [4, 9, 18];
++
++export default class AvatarEditor extends Component {
++  constructor (props) {
++    super(props);
++    let start = props.avatar || null;
++    let pic = cloud.pictureFor(props.label);
++    this.state = {
++      mode: start && start.kind === 'drawing' ? 'draw' : 'animal',
++      emoji: start && start.kind === 'emoji' ? start.emoji : pic.emoji,
++      color: start && start.kind === 'emoji' ? start.color : pic.color,
++      pen: PEN_COLORS[0], size: PEN_SIZES[1], erase: false, background: '#ffffff',
++      hasDrawing: false,
++    };
++    this.strokes = [];   // [{color, size, erase, points: [[x, y], ...]}]
++    this.current = null;
++    this.startImage = start && start.kind === 'drawing' ? start.image : null;
++  }
++
++  componentDidMount () { this.setupCanvas(); }
++  componentDidUpdate (prev, prevState) { if (prevState.mode !== this.state.mode) this.setupCanvas(); }
++
++  setupCanvas () {
++    let c = this.canvas;
++    if (!c) return;
++    let ratio = window.devicePixelRatio || 1;
++    c.width = SIZE * ratio;
++    c.height = SIZE * ratio;
++    if (this.startImage && !this.bgImage) {
++      let img = new Image();
++      img.onload = () => { this.bgImage = img; this.redraw(); };
++      img.src = this.startImage;
++      this.setState({ hasDrawing: true });
++    }
++    this.redraw();
++  }
++
++  redraw () {
++    let c = this.canvas;
++    if (!c) return;
++    let ctx = c.getContext('2d');
++    let k = c.width / SIZE;
++    ctx.setTransform(1, 0, 0, 1, 0, 0);
++    ctx.clearRect(0, 0, c.width, c.height);
++    // Strokes go on their own layer so the eraser shows the background through.
++    let ink = this._ink || (this._ink = document.createElement('canvas'));
++    ink.width = c.width; ink.height = c.height;
++    let ic = ink.getContext('2d');
++    ic.setTransform(k, 0, 0, k, 0, 0);
++    if (this.bgImage) ic.drawImage(this.bgImage, 0, 0, SIZE, SIZE);
++    this.strokes.concat(this.current ? [this.current] : []).forEach(s => {
++      ic.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
++      ic.strokeStyle = s.color;
++      ic.fillStyle = s.color;
++      ic.lineWidth = s.size;
++      ic.lineCap = 'round';
++      ic.lineJoin = 'round';
++      let pts = s.points;
++      if (pts.length === 1) {
++        ic.beginPath(); ic.arc(pts[0][0], pts[0][1], s.size / 2, 0, Math.PI * 2); ic.fill();
++        return;
++      }
++      ic.beginPath();
++      ic.moveTo(pts[0][0], pts[0][1]);
++      for (let i = 1; i < pts.length - 1; i++) {
++        let mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
++        ic.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
++      }
++      let last = pts[pts.length - 1];
++      ic.lineTo(last[0], last[1]);
++      ic.stroke();
++    });
++    ic.globalCompositeOperation = 'source-over';
++    ctx.fillStyle = this.bgImage ? '#ffffff' : this.state.background;
++    ctx.fillRect(0, 0, c.width, c.height);
++    ctx.drawImage(ink, 0, 0);
++  }
++
++  pointAt (e) {
++    let r = this.canvas.getBoundingClientRect();
++    return [(e.clientX - r.left) * SIZE / r.width, (e.clientY - r.top) * SIZE / r.height];
++  }
++
++  down = (e) => {
++    e.preventDefault();
++    try { this.canvas.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
++    let { pen, size, erase } = this.state;
++    this.current = { color: pen, size: erase ? size * 1.6 : size, erase: erase, points: [this.pointAt(e)] };
++    this.redraw();
++  }
++
++  move = (e) => {
++    if (!this.current) return;
++    e.preventDefault();
++    let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
++    (evs.length ? evs : [e]).forEach(ev => this.current.points.push(this.pointAt(ev)));
++    this.redraw();
++  }
++
++  up = () => {
++    if (!this.current) return;
++    this.strokes.push(this.current);
++    this.current = null;
++    this.redraw();
++    if (!this.state.hasDrawing) this.setState({ hasDrawing: true });
++  }
++
++  undo = () => {
++    if (this.strokes.length) this.strokes.pop();
++    else if (this.bgImage) this.bgImage = null;
++    this.redraw();
++    this.setState({ hasDrawing: !!(this.strokes.length || this.bgImage) });
++  }
++
++  clear = () => {
++    this.strokes = [];
++    this.bgImage = null;
++    this.redraw();
++    this.setState({ hasDrawing: false });
++  }
++
++  setBackground = (color) => {
++    this.setState({ background: color }, () => this.redraw());
++  }
++
++  exportDrawing () {
++    let out = document.createElement('canvas');
++    out.width = OUT; out.height = OUT;
++    out.getContext('2d').drawImage(this.canvas, 0, 0, OUT, OUT);
++    let url = out.toDataURL('image/png');
++    if (url.length > 150000) url = out.toDataURL('image/jpeg', 0.85);
++    return url;
++  }
++
++  save = () => {
++    if (this.state.mode === 'draw') {
++      if (!this.state.hasDrawing) return;
++      this.props.onSave({ kind: 'drawing', image: this.exportDrawing() });
++    } else {
++      this.props.onSave({ kind: 'emoji', emoji: this.state.emoji, color: this.state.color });
++    }
++  }
++
++  renderAnimal () {
++    let { emoji, color } = this.state;
++    return (
++      <div className='avatar-animal'>
++        <span className='mywork-pic avatar-preview' style={{ background: color, width: 120, height: 120, fontSize: 72 }}>{emoji}</span>
++        <div className='avatar-label'>Pick an animal</div>
++        <div className='avatar-emoji-grid'>
++          {cloud.ANIMALS.map(([name, e]) =>
++            <button key={name} className={'avatar-emoji' + (e === emoji ? ' avatar-on' : '')} aria-label={name}
++              onClick={() => this.setState({ emoji: e })}>{e}</button>)}
++        </div>
++        <div className='avatar-label'>Pick a color</div>
++        <div className='avatar-swatches'>
++          {BACKGROUNDS.slice(1).concat(['#ffffff']).map(c =>
++            <button key={c} className={'avatar-swatch' + (c === color ? ' avatar-on' : '')} style={{ background: c }} aria-label={'Color ' + c}
++              onClick={() => this.setState({ color: c })} />)}
++        </div>
++      </div>
++    );
++  }
++
++  renderDraw () {
++    let { pen, size, erase, background } = this.state;
++    return (
++      <div className='avatar-draw'>
++        <canvas ref={c => { this.canvas = c; }} className='avatar-canvas' style={{ width: SIZE, height: SIZE }}
++          onPointerDown={this.down} onPointerMove={this.move} onPointerUp={this.up} onPointerCancel={this.up} onPointerLeave={this.up} />
++        <div className='avatar-tools'>
++          <div className='avatar-label'>Pen</div>
++          <div className='avatar-swatches'>
++            {PEN_COLORS.map(c =>
++              <button key={c} className={'avatar-swatch' + (!erase && c === pen ? ' avatar-on' : '')} style={{ background: c }} aria-label={'Pen ' + c}
++                onClick={() => this.setState({ pen: c, erase: false })} />)}
++          </div>
++          <div className='avatar-row'>
++            {PEN_SIZES.map(sz =>
++              <button key={sz} className={'avatar-size' + (sz === size ? ' avatar-on' : '')} aria-label={'Size ' + sz}
++                onClick={() => this.setState({ size: sz })}><span style={{ width: sz, height: sz }} /></button>)}
++            <button className={'mywork-small' + (erase ? ' avatar-on' : '')} onClick={() => this.setState({ erase: !erase })}>Eraser</button>
++          </div>
++          <div className='avatar-label'>Background</div>
++          <div className='avatar-swatches'>
++            {BACKGROUNDS.map(c =>
++              <button key={c} className={'avatar-swatch' + (c === background && !this.bgImage ? ' avatar-on' : '')} style={{ background: c }} aria-label={'Background ' + c}
++                onClick={() => this.setBackground(c)} />)}
++          </div>
++          <div className='avatar-row'>
++            <button className='mywork-small' onClick={this.undo}>Undo</button>
++            <button className='mywork-small' onClick={this.clear}>Clear</button>
++          </div>
++        </div>
++      </div>
++    );
++  }
++
++  render () {
++    let { mode, hasDrawing } = this.state;
++    let { busy } = this.props;
++    return (
++      <div className='avatar-editor'>
++        <div className='mywork-heading'>My picture</div>
++        <div className='mywork-tabs avatar-modes'>
++          <button className={'mywork-tab' + (mode === 'animal' ? ' mywork-tab-active' : '')} onClick={() => this.setState({ mode: 'animal' })}>Animal</button>
++          <button className={'mywork-tab' + (mode === 'draw' ? ' mywork-tab-active' : '')} onClick={() => this.setState({ mode: 'draw' })}>Draw myself</button>
++        </div>
++        {mode === 'animal' ? this.renderAnimal() : this.renderDraw()}
++        <div className='avatar-row avatar-actions'>
++          <button className='mywork-primary' disabled={busy || (mode === 'draw' && !hasDrawing)} onClick={this.save}>
++            {busy ? 'Saving...' : 'Save my picture'}
++          </button>
++          <button className='mywork-secondary' disabled={busy} onClick={this.props.onCancel}>Cancel</button>
++          {this.props.canReset &&
++            <button className='mywork-link' disabled={busy} onClick={this.props.onReset}>Use my class picture</button>}
++        </div>
++      </div>
++    );
++  }
++}
 diff --git a/src/Editor/Modals/MyWork/IconsPanel.jsx b/src/Editor/Modals/MyWork/IconsPanel.jsx
 new file mode 100644
 index 0000000..71d4c4a
@@ -3776,10 +4014,10 @@ index 0000000..71d4c4a
 +export default IconsPanel;
 diff --git a/src/Editor/Modals/MyWork/MyWork.jsx b/src/Editor/Modals/MyWork/MyWork.jsx
 new file mode 100644
-index 0000000..8fcccaf
+index 0000000..805f7a7
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/MyWork.jsx
-@@ -0,0 +1,930 @@
+@@ -0,0 +1,966 @@
 +/*
 + * My Work: student logins (class + picture + PIN), online saves, and teacher
 + * mode (classes, login cards, Learn publishing, Class Sounds).
@@ -3792,6 +4030,7 @@ index 0000000..8fcccaf
 + */
 +
 +import IconsPanel from './IconsPanel';
++import AvatarEditor from './AvatarEditor';
 +import React, { Component } from 'react';
 +import WickModal from 'Editor/Modals/WickModal/WickModal';
 +import cloud from 'cloud/cloud';
@@ -3806,13 +4045,24 @@ index 0000000..8fcccaf
 +  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 +}
 +
-+function Picture ({ label, size }) {
-+  let p = cloud.pictureFor(label);
-+  return (
-+    <span className='mywork-pic' style={{ background: p.color, width: size || 56, height: size || 56, fontSize: (size || 56) * 0.6 }}>
-+      {p.emoji}
-+    </span>
-+  );
++/** A student's picture: the one they chose or drew, or their class picture (from their name). */
++class Picture extends Component {
++  componentDidMount () { this.unsub = cloud.onAvatars(() => this.forceUpdate()); }
++  componentWillUnmount () { if (this.unsub) this.unsub(); }
++  render () {
++    let { label, size, uid } = this.props;
++    size = size || 56;
++    let av = cloud.avatarFor(uid);
++    if (av && av.kind === 'drawing' && av.image) {
++      return <img className='mywork-pic mywork-pic-drawn' alt={label} src={av.image} style={{ width: size, height: size }} />;
++    }
++    let p = av && av.kind === 'emoji' ? av : cloud.pictureFor(label);
++    return (
++      <span className='mywork-pic' style={{ background: p.color, width: size, height: size, fontSize: size * 0.6 }}>
++        {p.emoji}
++      </span>
++    );
++  }
 +}
 +
 +class MyWork extends Component {
@@ -3830,7 +4080,7 @@ index 0000000..8fcccaf
 +      tab: 'work', projects: null, saveTitle: '', confirmDelete: null,
 +      // teacher
 +      teacherClasses: null, selectedClass: null, pins: {}, newClassName: '', addCount: 5,
-+      editingCode: false, codeDraft: '',
++      editingCode: false, codeDraft: '', editingAvatar: false,
 +      classProjects: null, learnItems: null, principles: [],
 +      learnForm: { cloudId: null, title: '', description: '', principles: [], replaceFile: true },
 +      sounds: null, soundName: '', playing: null,
@@ -3883,6 +4133,7 @@ index 0000000..8fcccaf
 +    if (!this.state.enabled) return;
 +    if (!user) return;
 +    if (user.role === 'student' || user.role === 'teacher') this.loadProjects();
++    if (user.role === 'student') cloud.loadAvatars([user.uid]).catch(() => {});
 +    if (user.role === 'teacher') {
 +      this.loadTeacherClasses();
 +      if (this.state.tab === 'learn' && user.admin) this.loadLearn();
@@ -3926,6 +4177,7 @@ index 0000000..8fcccaf
 +      if (!cls) { this.setState({ error: cloud.message({ code: 'no-class' }) }); return; }
 +      this.rememberClass(cls);
 +      this.setState({ cls: cls, step: 'pick', codeInput: '', error: null });
++      cloud.loadAvatars((cls.students || []).map(x => x.uid)).catch(() => {});
 +    }).catch(() => {});
 +  }
 +
@@ -4031,6 +4283,7 @@ index 0000000..8fcccaf
 +  loadTeacherClasses = () => {
 +    cloud.listClasses().then(c => {
 +      this.setState({ teacherClasses: c });
++      c.forEach(x => cloud.loadAvatars((x.students || []).map(st => st.uid)).catch(() => {}));
 +      let sel = this.state.selectedClass;
 +      if (sel && !c.find(x => x.id === sel)) this.setState({ selectedClass: null });
 +    }).catch(e => this.setState({ error: cloud.message(e) }));
@@ -4039,6 +4292,8 @@ index 0000000..8fcccaf
 +  selectClass = (id) => {
 +    this.setState({ selectedClass: id, pins: {}, classProjects: null, confirmDelete: null, editingCode: false });
 +    cloud.getClassSecrets(id).then(pins => this.setState({ pins: pins })).catch(() => {});
++    let picked = (this.state.teacherClasses || []).find(c => c.id === id);
++    if (picked) cloud.loadAvatars((picked.students || []).map(x => x.uid)).catch(() => {});
 +    this.loadClassProjects(id);
 +  }
 +
@@ -4102,8 +4357,12 @@ index 0000000..8fcccaf
 +    let site = window.location.origin + window.location.pathname.replace(/index\.html$/, '');
 +    let esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 +    let cards = (cls.students || []).map(s => {
-+      let p = cloud.pictureFor(s.label);
-+      return '<div class="card"><div class="brand">Keyflame</div><div class="pic" style="background:' + p.color + '">' + p.emoji + '</div>' +
++      let av = cloud.avatarFor(s.uid);
++      let p = av && av.kind === 'emoji' ? av : cloud.pictureFor(s.label);
++      let pic = av && av.kind === 'drawing' && av.image
++        ? '<img class="pic" src="' + esc(av.image) + '" alt="">'
++        : '<div class="pic" style="background:' + p.color + '">' + p.emoji + '</div>';
++      return '<div class="card"><div class="brand">Keyflame</div>' + pic +
 +        '<div class="name">' + esc(s.label) + '</div><div class="pin">PIN <b>' + esc(this.state.pins[s.label] || '????') + '</b></div>' +
 +        '<div class="cls">' + esc(cls.name) + '</div><div class="code">Class code <b>' + esc(cls.id) + '</b></div><div class="site">' + esc(site) + '</div></div>';
 +    }).join('');
@@ -4237,7 +4496,7 @@ index 0000000..8fcccaf
 +      return (
 +        <div className='mywork-center'>
 +          <button className='mywork-back' onClick={() => this.setState({ step: 'pick', pin: '' })}>‹ Back</button>
-+          <Picture label={label} size={96} />
++          <Picture label={label} uid={((cls.students || []).find(x => x.label === label) || {}).uid} size={96} />
 +          <div className='mywork-big-name'>{label}</div>
 +          <div className='mywork-pin-dots'>
 +            {[0, 1, 2, 3].map(i => <span key={i} className={'mywork-dot' + (i < pin.length ? ' mywork-dot-on' : '')} />)}
@@ -4263,7 +4522,7 @@ index 0000000..8fcccaf
 +          <div className='mywork-pic-grid'>
 +            {(cls.students || []).map(s =>
 +              <button key={s.label} className='mywork-pic-button' onClick={() => this.pickLabel(s.label)}>
-+                <Picture label={s.label} size={72} />
++                <Picture label={s.label} uid={s.uid} size={72} />
 +                <span>{s.label}</span>
 +              </button>)}
 +          </div>
@@ -4541,7 +4800,7 @@ index 0000000..8fcccaf
 +                  let confirming = confirmDelete === 'student:' + s.label;
 +                  return (
 +                    <div key={s.label} className='mywork-student'>
-+                      <Picture label={s.label} size={40} />
++                      <Picture label={s.label} uid={s.uid} size={40} />
 +                      <span className='mywork-student-name'>{s.label}</span>
 +                      <span className='mywork-student-pin'>{pins[s.label] || '····'}</span>
 +                      <label className={'mywork-small mywork-file' + (busy ? ' mywork-disabled' : '')} title={'Upload a .wick file into ' + s.label + "'s My Work"}>
@@ -4549,6 +4808,9 @@ index 0000000..8fcccaf
 +                        <input type='file' multiple disabled={busy} onChange={e => this.giveFiles(e, s)} />
 +                      </label>
 +                      <button className='mywork-small' disabled={busy} onClick={() => this.resetPin(s.label)}>New PIN</button>
++                      {cloud.avatarFor(s.uid) &&
++                        <button className='mywork-small' disabled={busy} title={'Go back to the ' + s.label + ' picture'}
++                          onClick={() => this.run(() => cloud.resetAvatar(s.uid), s.label + ' is back to their class picture.').catch(() => {})}>Reset picture</button>}
 +                      <button className={'mywork-small mywork-danger' + (confirming ? ' mywork-confirm' : '')} disabled={busy}
 +                        onClick={() => this.removeStudent(s.label)}>{confirming ? 'Tap to remove' : 'Remove'}</button>
 +                    </div>
@@ -4653,6 +4915,16 @@ index 0000000..8fcccaf
 +    );
 +  }
 +
++  renderAvatarEditor (user) {
++    let current = cloud.avatarFor(user.uid);
++    return (
++      <AvatarEditor label={user.label} avatar={current} busy={this.state.busy} canReset={!!current}
++        onCancel={() => this.setState({ editingAvatar: false })}
++        onReset={() => this.run(() => cloud.resetAvatar(user.uid), 'Back to your class picture.').then(() => this.setState({ editingAvatar: false })).catch(() => {})}
++        onSave={(avatar) => this.run(() => cloud.saveAvatar(avatar), 'Saved your picture.').then(() => this.setState({ editingAvatar: false })).catch(() => {})} />
++    );
++  }
++
 +  renderSignedIn () {
 +    let { user, tab, devCheck } = this.state;
 +    if (user.role === 'none') return this.renderAccountProblem(user.uid);
@@ -4670,14 +4942,16 @@ index 0000000..8fcccaf
 +            <button className='mywork-small' style={{ marginLeft: 8 }} onClick={() => this.setState({ devCheck: false })}>OK</button>
 +          </div>}
 +        <div className='mywork-userbar'>
-+          {teacher ? <span className={'mywork-teacher-badge' + (admin ? ' mywork-dev-badge' : '')}>{admin ? 'Developer' : 'Teacher'}</span> : <Picture label={user.label} size={36} />}
++          {teacher ? <span className={'mywork-teacher-badge' + (admin ? ' mywork-dev-badge' : '')}>{admin ? 'Developer' : 'Teacher'}</span> : <button className='mywork-pic-edit' title='Change my picture' aria-label='Change my picture'
++                onClick={() => this.setState({ editingAvatar: true, error: null })}><Picture label={user.label} uid={user.uid} size={36} /><span>Change picture</span></button>}
 +          <span className='mywork-username'>{teacher ? user.email : user.label}</span>
 +          {teacher && <div className='mywork-tabs'>
 +            {tabButton('work', 'My Work')}{tabButton('classes', 'Classes')}{tabButton('sounds', 'Class Sounds')}{admin && tabButton('learn', 'Learn (everyone)')}{admin && tabButton('icons', 'Icons (everyone)')}
 +          </div>}
 +          <button className='mywork-link mywork-signout' onClick={this.signOut}>Sign out</button>
 +        </div>
-+        {(!teacher || tab === 'work') && this.renderWork()}
++        {!teacher && this.state.editingAvatar && this.renderAvatarEditor(user)}
++        {(!teacher || tab === 'work') && !(this.state.editingAvatar && !teacher) && this.renderWork()}
 +        {teacher && tab === 'classes' && this.renderClasses()}
 +        {admin && tab === 'learn' && this.renderLearn()}
 +        {admin && tab === 'icons' && <IconsPanel toast={this.props.toast} close={this.props.toggle} />}
@@ -4712,10 +4986,10 @@ index 0000000..8fcccaf
 +export default MyWork;
 diff --git a/src/Editor/Modals/MyWork/_mywork.scss b/src/Editor/Modals/MyWork/_mywork.scss
 new file mode 100644
-index 0000000..35c82ea
+index 0000000..b2bb0cf
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/_mywork.scss
-@@ -0,0 +1,487 @@
+@@ -0,0 +1,521 @@
 +@import 'Editor/_wickbrand.scss';
 +
 +.mywork-modal-body {
@@ -5203,6 +5477,40 @@ index 0000000..35c82ea
 +/* Giving work to students */
 +.mywork-give-row { flex-wrap: wrap; gap: 8px; margin: 6px 0 10px 0; }
 +.mywork-give-label { font-weight: bold; }
++
++/* Student pictures they choose or draw */
++.mywork-pic-drawn { object-fit: cover; display: inline-block; }
++.mywork-pic-edit {
++  display: flex; align-items: center; gap: 6px; border: none; background: transparent; color: inherit;
++  padding: 0; cursor: pointer; touch-action: manipulation;
++  span:last-child { font-size: 12px; text-decoration: underline; opacity: 0.8; }
++}
++.avatar-editor { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 12px; overflow-y: auto; }
++.avatar-modes { margin: 0; }
++.avatar-label { font-size: 13px; font-weight: bold; opacity: 0.85; align-self: flex-start; }
++.avatar-animal { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 520px; }
++.avatar-preview { margin-bottom: 4px; }
++.avatar-emoji-grid { display: grid; grid-template-columns: repeat(8, 52px); gap: 6px; }
++.avatar-emoji {
++  width: 52px; height: 52px; font-size: 32px; border-radius: 12px; border: 2px solid transparent;
++  background: rgba(255, 255, 255, 0.08); cursor: pointer; touch-action: manipulation; padding: 0;
++}
++.avatar-swatches { display: flex; flex-wrap: wrap; gap: 6px; max-width: 520px; }
++.avatar-swatch {
++  width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35);
++  cursor: pointer; touch-action: manipulation; padding: 0;
++}
++.avatar-on { outline: 3px solid #1EE29A; outline-offset: 2px; }
++.avatar-draw { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
++.avatar-canvas { border-radius: 50%; background: #fff; touch-action: none; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25); cursor: crosshair; }
++.avatar-tools { display: flex; flex-direction: column; gap: 8px; max-width: 280px; }
++.avatar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
++.avatar-size {
++  width: 40px; height: 40px; border-radius: 10px; border: none; background: rgba(255, 255, 255, 0.1);
++  display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
++  span { display: block; border-radius: 50%; background: #eee; }
++}
++.avatar-actions { margin-top: 6px; justify-content: center; }
 diff --git a/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx b/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx
 new file mode 100644
 index 0000000..1ec5b02
@@ -6808,10 +7116,10 @@ index f156841..8a781f0 100644
  .mobile-menu-overlay {
 diff --git a/src/cloud/cloud.js b/src/cloud/cloud.js
 new file mode 100644
-index 0000000..6819385
+index 0000000..133eccb
 --- /dev/null
 +++ b/src/cloud/cloud.js
-@@ -0,0 +1,579 @@
+@@ -0,0 +1,634 @@
 +/*
 + * Cloud saves, student logins and Learn publishing, backed by Firebase
 + * (Authentication + Cloud Firestore, both on the free Spark plan).
@@ -6863,6 +7171,9 @@ index 0000000..6819385
 +let currentUser = null;           // { uid, role, classId, label, email }
 +let ready = false;
 +const listeners = new Set();
++const avatarCache = {};          // uid -> avatar, or null for "uses the class picture"
++const avatarListeners = new Set();
++function avatarsChanged () { avatarListeners.forEach(cb => { try { cb(); } catch (e) { console.error(e); } }); }
 +
 +function publicUrl () { return process.env.PUBLIC_URL || ''; }
 +
@@ -7050,6 +7361,51 @@ index 0000000..6819385
 +    return { emoji: a ? a[1] : '⭐', color: COLOR_HEX[color] || '#ccc' };
 +  },
 +
++  /* ----- student pictures they chose or drew ----- */
++
++  /** undefined = not loaded yet, null = the class picture, otherwise {kind:'emoji', emoji, color} or {kind:'drawing', image}. */
++  avatarFor (uid) { return uid ? avatarCache[uid] : null; },
++
++  onAvatars (cb) { avatarListeners.add(cb); return () => avatarListeners.delete(cb); },
++
++  async loadAvatars (uids) {
++    let need = (uids || []).filter(u => u && avatarCache[u] === undefined);
++    if (!need.length) return;
++    if (B()) {
++      let got = B().loadAvatars ? await B().loadAvatars(need) : {};
++      need.forEach(u => { avatarCache[u] = got[u] || null; });
++      avatarsChanged();
++      return;
++    }
++    if (!(await init())) return;
++    await Promise.all(need.map(u => db.collection('avatars').doc(u).get()
++      .then(d => { avatarCache[u] = d.exists ? d.data() : null; })
++      .catch(() => { avatarCache[u] = null; })));
++    avatarsChanged();
++  },
++
++  /** Student: save their own picture. */
++  async saveAvatar (avatar) {
++    let clean = avatar.kind === 'drawing'
++      ? { kind: 'drawing', image: avatar.image }
++      : { kind: 'emoji', emoji: avatar.emoji, color: avatar.color };
++    if (clean.image && clean.image.length > 190000) throw new Error('avatar-too-big');
++    let uid = (B() ? B().user() : currentUser).uid;
++    if (B()) await B().saveAvatar(clean);
++    else await db.collection('avatars').doc(uid).set(Object.assign({}, clean,
++      { updatedAt: window.firebase.firestore.FieldValue.serverTimestamp() }));
++    avatarCache[uid] = clean;
++    avatarsChanged();
++  },
++
++  /** Teacher (or the student): go back to the class picture. */
++  async resetAvatar (uid) {
++    if (B()) await B().resetAvatar(uid);
++    else await db.collection('avatars').doc(uid).delete();
++    avatarCache[uid] = null;
++    avatarsChanged();
++  },
++
 +  /* ----- sign in / out ----- */
 +
 +  /** The signed-in teacher's own classes. */
@@ -7184,6 +7540,12 @@ index 0000000..6819385
 +    let made = await this._makeStudentLogin(classId, label, gen, cls.teacher);
 +    let projects = await db.collection('projects').where('owner', '==', old.uid).where('teacher', '==', cls.teacher).get();
 +    for (let d of projects.docs) await d.ref.update({ owner: made.uid });
++    let av = await db.collection('avatars').doc(old.uid).get().catch(() => null);
++    if (av && av.exists) {
++      await db.collection('avatars').doc(made.uid).set(av.data()).catch(() => {});
++      await db.collection('avatars').doc(old.uid).delete().catch(() => {});
++      avatarCache[made.uid] = av.data();
++    }
 +    students[i] = { label: label, email: made.email, uid: made.uid, gen: gen };
 +    await ref.update({ students: students });
 +    await db.collection('classSecrets').doc(classId).set({ teacher: cls.teacher, pins: { [label]: made.pin } }, { merge: true });
@@ -7368,6 +7730,7 @@ index 0000000..6819385
 +    if (/icon-too-big/.test(code)) return 'That picture is too big for an icon. Try an SVG, or a smaller picture.';
 +    if (/code-taken/.test(code)) return 'Another class already uses that code. Try a different one.';
 +    if (/code-bad/.test(code)) return 'A class code needs 4 to 12 letters or numbers.';
++    if (/avatar-too-big/.test(code)) return 'That drawing is too detailed to save. Try clearing a little and saving again.';
 +    if (/rules-outdated-give/.test(code)) return 'The online rules need updating before you can give students work. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules), publish, and try again.';
 +    if (/rules-outdated/.test(code)) return 'The online rules need updating before class codes can change. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules), publish, and try again.';
 +    if (/not-wick/.test(code)) return "That file isn't a Wick or Keyflame project (.wick).";

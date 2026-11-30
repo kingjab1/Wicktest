@@ -102,6 +102,17 @@ service cloud.firestore {
       }
     }
 
+    // Pictures students choose or draw for themselves. Shown on the class's picture screen before
+    // signing in, so one picture can be read by anyone who has the student's ID (from the class code).
+    match /avatars/{uid} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if signedIn() && (me() == uid || isMyStudent(uid) || isAdmin())
+        && request.resource.data.keys().hasOnly(['kind', 'emoji', 'color', 'image', 'updatedAt'])
+        && (!('image' in request.resource.data) || request.resource.data.image.size() < 200000);
+      allow delete: if isAdmin() || (signedIn() && (me() == uid || isMyStudent(uid)));
+    }
+
     // Learn examples: only the developer publishes, everyone sees them.
     match /learn/{id} {
       allow read: if true;
