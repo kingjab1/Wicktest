@@ -102,6 +102,18 @@ service cloud.firestore {
       }
     }
 
+    // Each person's own recorded sounds (My Sounds), only for them.
+    match /mySounds/{id} {
+      allow read: if isAdmin() || (signedIn() && (resource == null || resource.data.owner == me()));
+      allow create: if signedIn() && request.resource.data.owner == me();
+      allow update: if signedIn() && resource.data.owner == me() && request.resource.data.owner == me();
+      allow delete: if isAdmin() || (signedIn() && resource.data.owner == me());
+      match /chunks/{chunk} {
+        allow read, write: if isAdmin()
+          || (signedIn() && dataAt(/databases/$(database)/documents/mySounds/$(id)).owner == me());
+      }
+    }
+
     // Pictures students choose or draw for themselves. Shown on the class's picture screen before
     // signing in, so one picture can be read by anyone who has the student's ID (from the class code).
     match /avatars/{uid} {

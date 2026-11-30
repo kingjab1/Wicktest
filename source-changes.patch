@@ -1270,7 +1270,7 @@ index f4c1ad4..08d8f34 100644
                        </DockedPanel>
                      </ReflexElement>
 diff --git a/src/Editor/EditorCore.jsx b/src/Editor/EditorCore.jsx
-index 0383385..ed4519d 100644
+index 0383385..90a7aa5 100644
 --- a/src/Editor/EditorCore.jsx
 +++ b/src/Editor/EditorCore.jsx
 @@ -17,12 +17,14 @@
@@ -1296,7 +1296,7 @@ index 0383385..ed4519d 100644
      this.project.recenter();
      this.projectDidChange( { skipHistory: true, actionName: "recenterCanvas"} );
    }
-@@ -1336,6 +1339,175 @@ class EditorCore extends Component {
+@@ -1336,6 +1339,180 @@ class EditorCore extends Component {
      this.project.prepareProjectForEditor();
    }
  
@@ -1434,10 +1434,15 @@ index 0383385..ed4519d 100644
 +   * Add a sound from the Sound Effects library: import it (or reuse it if it's
 +   * already in the project), then put it on a "Sounds" layer at the playhead.
 +   */
-+  addLibrarySound = (file, displayName, seconds) => {
++  addLibrarySound = (file, displayName, seconds, assetOnly) => {
 +    let Wick = window.Wick;
 +    let place = (asset) => {
 +      if (!asset) { this.toast('Could not add ' + displayName + '.', 'error'); return; }
++      if (assetOnly) {
++        this.projectDidChange({ actionName: 'Add Sound Asset' });
++        this.toast(displayName + ' is in the Asset Library. Add it to a frame when you\'re ready.', 'success');
++        return;
++      }
 +      let project = this.project;
 +      let timeline = project.activeTimeline;
 +      let layer = timeline.layers.find(l => /^\s*sounds?\s*$/i.test(l.name || ''));
@@ -1472,7 +1477,7 @@ index 0383385..ed4519d 100644
    openNewProjectConfirmation = () => {
      this.openWarningModal({
        description: "You will lose any unsaved changes.",
-@@ -1609,8 +1781,9 @@ class EditorCore extends Component {
+@@ -1609,8 +1786,9 @@ class EditorCore extends Component {
  
      this.setState({
        previewPlaying: false,
@@ -1484,7 +1489,7 @@ index 0383385..ed4519d 100644
      });
  
      if(error) {
-@@ -1707,6 +1880,799 @@ class EditorCore extends Component {
+@@ -1707,6 +1885,799 @@ class EditorCore extends Component {
      return this.project.hasFont(font);
    }
  
@@ -5547,10 +5552,10 @@ index 0000000..b2bb0cf
 +.avatar-actions { margin-top: 6px; justify-content: center; }
 diff --git a/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx b/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx
 new file mode 100644
-index 0000000..1ec5b02
+index 0000000..eacd34d
 --- /dev/null
 +++ b/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,242 @@
 +/*
 + * Sound Effects: a library of sounds students can preview and drop onto their
 + * animation. It's the Sounds tab of the Builtin Library (the + button in the
@@ -5571,6 +5576,7 @@ index 0000000..1ec5b02
 +import './_soundlibrary.scss';
 +
 +const CLASS_SOUNDS = 'Class Sounds';
++const MY_SOUNDS = 'My Sounds';
 +const RECORD = 'Record';
 +// A tiny silent WAV, played inside the tap so iPad Safari allows the real sound after it loads.
 +const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
@@ -5578,7 +5584,7 @@ index 0000000..1ec5b02
 +class SoundLibrary extends Component {
 +  constructor (props) {
 +    super(props);
-+    this.state = { catalog: null, error: false, category: null, playing: null, adding: null, classSounds: null, classError: false };
++    this.state = { catalog: null, error: false, category: null, playing: null, adding: null, classSounds: null, classError: false, user: null, mySounds: null, confirmDelete: null };
 +    this.audio = null;
 +    this.audioUrl = null;
 +  }
@@ -5610,6 +5616,8 @@ index 0000000..1ec5b02
 +
 +  loadClassSounds = (user) => {
 +    if (this.unmounted) return;
++    this.setState({ user: user || null });
++    this.loadMySounds(user);
 +    if (!user || (user.role !== 'student' && user.role !== 'teacher')) {
 +      this.setState({ classSounds: null, category: this.state.category === CLASS_SOUNDS ? null : this.state.category });
 +      return;
@@ -5619,6 +5627,27 @@ index 0000000..1ec5b02
 +      .catch(e => { console.error('Class sounds:', e); if (!this.unmounted) this.setState({ classSounds: [], classError: true }); });
 +  }
 +
++  loadMySounds = (user) => {
++    if (this.unmounted) return;
++    if (!user) { this.setState({ mySounds: null, category: this.state.category === MY_SOUNDS ? null : this.state.category }); return; }
++    cloud.listMySounds()
++      .then(list => { if (!this.unmounted) this.setState({ mySounds: list }); })
++      .catch(e => { console.error('My sounds:', e); if (!this.unmounted) this.setState({ mySounds: [] }); });
++  }
++
++  /** The recorder saved a sound to My Sounds or Class Sounds: refresh those lists. */
++  soundSaved = () => {
++    this.loadMySounds(this.state.user);
++    if (this.state.user) this.loadClassSounds(this.state.user);
++  }
++
++  deleteMySound = (sound) => {
++    if (this.state.confirmDelete !== sound.id) { this.setState({ confirmDelete: sound.id }); return; }
++    this.stop();
++    this.setState({ confirmDelete: null, mySounds: (this.state.mySounds || []).filter(x => x.id !== sound.id) });
++    cloud.deleteMySound(sound.id).catch(e => { console.error(e); this.loadMySounds(this.state.user); });
++  }
++
 +  defaultCategory = () => {
 +    let cats = (this.state.catalog && this.state.catalog.categories) || [];
 +    return cats[0] || RECORD;
@@ -5626,13 +5655,14 @@ index 0000000..1ec5b02
 +
 +  categories = () => {
 +    let cats = (this.state.catalog && this.state.catalog.categories) || [];
-+    return [RECORD].concat(this.state.classSounds ? [CLASS_SOUNDS] : [], cats);
++    return [RECORD].concat(this.state.mySounds ? [MY_SOUNDS] : [], this.state.classSounds ? [CLASS_SOUNDS] : [], cats);
 +  }
 +
-+  key = (sound) => sound.id ? 'class:' + sound.id : sound.file;
++  key = (sound) => sound.id ? (sound.mine ? 'my:' : 'class:') + sound.id : sound.file;
 +
 +  // Class sounds come from the save server; everything else is a file on this site.
 +  getBlob = (sound) => {
++    if (sound.id && sound.mine) return cloud.loadMySound(sound.id);
 +    if (sound.id) return cloud.loadClassSound(sound.id);
 +    return fetch(SoundLibrary.ROOT + sound.file).then(resp => { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.blob(); });
 +  }
@@ -5716,6 +5746,11 @@ index 0000000..1ec5b02
 +        <button className='sound-lib-add' disabled={adding} onClick={() => this.add(sound)}>
 +          {adding ? '...' : 'Add'}
 +        </button>
++        {sound.mine &&
++          <button className={'sound-lib-delete' + (this.state.confirmDelete === sound.id ? ' sound-lib-delete-sure' : '')}
++            aria-label={'Delete ' + sound.name} onClick={() => this.deleteMySound(sound)}>
++            {this.state.confirmDelete === sound.id ? 'Sure?' : '✕'}
++          </button>}
 +      </div>
 +    );
 +  }
@@ -5724,7 +5759,12 @@ index 0000000..1ec5b02
 +    let { catalog, classSounds, classError } = this.state;
 +    let category = this.state.category || this.defaultCategory();
 +    if (category === RECORD) {
-+      return <SoundRecorder addLibrarySound={this.props.addLibrarySound} toast={this.props.toast} />;
++      return <SoundRecorder addLibrarySound={this.props.addLibrarySound} toast={this.props.toast} user={this.state.user} onSaved={this.soundSaved} />;
++    }
++    if (category === MY_SOUNDS) {
++      let mine = this.state.mySounds;
++      if (!mine || mine.length === 0) return <div className='sound-lib-empty'>No saved sounds yet. Record one, then tap "Save to My Sounds" to keep it for any animation.</div>;
++      return <div className='sound-lib-list'>{mine.map(this.renderSound)}</div>;
 +    }
 +    if (category === CLASS_SOUNDS) {
 +      if (classError) return <div className='sound-lib-empty'>Couldn't load Class Sounds. Check the Wi-Fi and try again.</div>;
@@ -5745,7 +5785,7 @@ index 0000000..1ec5b02
 +          <React.Fragment>
 +            <div className='sound-lib-categories'>
 +              {this.categories().map(c =>
-+                <button key={c} className={'sound-lib-category' + (c === (category || this.defaultCategory()) ? ' sound-lib-category-active' : '') + (c === CLASS_SOUNDS ? ' sound-lib-category-class' : '') + (c === RECORD ? ' sound-lib-category-record' : '')}
++                <button key={c} className={'sound-lib-category' + (c === (category || this.defaultCategory()) ? ' sound-lib-category-active' : '') + ((c === CLASS_SOUNDS || c === MY_SOUNDS) ? ' sound-lib-category-class' : '') + (c === RECORD ? ' sound-lib-category-record' : '')}
 +                  onClick={() => { this.stop(); this.setState({ category: c }); }}>
 +                  {c === RECORD ? <React.Fragment><span className='sound-lib-rec-dot' />Record</React.Fragment> : c}
 +                </button>)}
@@ -5760,10 +5800,10 @@ index 0000000..1ec5b02
 +export default SoundLibrary;
 diff --git a/src/Editor/Modals/SoundLibrary/SoundRecorder.jsx b/src/Editor/Modals/SoundLibrary/SoundRecorder.jsx
 new file mode 100644
-index 0000000..f503c33
+index 0000000..5f60bc4
 --- /dev/null
 +++ b/src/Editor/Modals/SoundLibrary/SoundRecorder.jsx
-@@ -0,0 +1,301 @@
+@@ -0,0 +1,357 @@
 +/*
 + * Record a sound with the iPad (or computer) microphone and add it to the animation.
 + *
@@ -5776,6 +5816,7 @@ index 0000000..f503c33
 + */
 +
 +import React, { Component } from 'react';
++import cloud from 'cloud/cloud';
 +
 +const MAX_SECONDS = 60;
 +const SAMPLE_RATE = 22050;
@@ -5992,13 +6033,51 @@ index 0000000..f503c33
 +    this.props.addLibrarySound(file, name, Math.max(0.1, result.seconds));
 +    this.count++;
 +    URL.revokeObjectURL(result.url);
-+    this.setState({ status: 'idle', result: null, name: '', seconds: 0 });
++    this.setState({ status: 'idle', result: null, name: '', seconds: 0, saved: {}, saving: null });
++  }
++
++  soundName () {
++    return (this.state.name || '').trim() || 'My Sound ' + this.count;
++  }
++
++  /** Keep the recording in the cloud (My Sounds, or Class Sounds for a teacher) without touching the animation. */
++  saveTo = (where) => {
++    let { result } = this.state;
++    if (!result || this.state.saving) return;
++    let name = this.soundName();
++    let blob = new Blob([result.blob], { type: 'audio/wav' });
++    let seconds = Math.max(0.1, result.seconds);
++    this.setState({ saving: where, error: null });
++    let job = where === 'class'
++      ? cloud.uploadClassSound({ name: name, seconds: seconds, blob: blob })
++      : cloud.uploadMySound({ name: name, seconds: seconds, blob: blob });
++    job.then(() => {
++      if (this.unmounted) return;
++      let saved = Object.assign({}, this.state.saved, { [where]: true });
++      this.setState({ saving: null, saved: saved });
++      this.props.toast('Saved ' + name + (where === 'class' ? ' to Class Sounds. Your students can use it now.' : ' to My Sounds. It\'s there in every animation.'), 'success');
++      if (this.props.onSaved) this.props.onSaved();
++    }).catch(e => {
++      console.error('Save sound:', e);
++      if (!this.unmounted) this.setState({ saving: null, error: cloud.message(e) });
++    });
++  }
++
++  /** Put the recording in this animation's Asset Library only, not on the timeline. */
++  addAssetOnly = () => {
++    let { result } = this.state;
++    let name = this.soundName();
++    let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'recording';
++    let file = new File([result.blob], slug + '-' + Date.now().toString(36) + '.wav', { type: 'audio/wav' });
++    this.props.addLibrarySound(file, name, Math.max(0.1, result.seconds), true);
++    this.setState({ saved: Object.assign({}, this.state.saved, { asset: true }) });
 +  }
 +
 +  discard = () => {
++    if (Object.keys(this.state.saved || {}).length) this.count++;
 +    this.stopPreview();
 +    if (this.state.result) URL.revokeObjectURL(this.state.result.url);
-+    this.setState({ status: 'idle', result: null, seconds: 0 });
++    this.setState({ status: 'idle', result: null, seconds: 0, saved: {}, saving: null });
 +  }
 +
 +  renderUnsupported () {
@@ -6019,7 +6098,9 @@ index 0000000..f503c33
 +
 +  render () {
 +    if (!this.supported()) return this.renderUnsupported();
-+    let { status, seconds, error, result, name, playing, level } = this.state;
++    let { status, seconds, error, result, name, playing, level, saving } = this.state;
++    let saved = this.state.saved || {};
++    let user = this.props.user;
 +    let mm = Math.floor(seconds / 60), ss = Math.floor(seconds % 60);
 +    let time = mm + ':' + (ss < 10 ? '0' : '') + ss;
 +    return (
@@ -6057,6 +6138,21 @@ index 0000000..f503c33
 +              <button className='sound-lib-add sound-rec-add' onClick={this.add}>Add to my animation</button>
 +              <button className='sound-rec-again' onClick={this.discard}>Record again</button>
 +            </div>
++            <div className='sound-rec-keep'>
++              <div className='sound-rec-keep-label'>Or keep it for later:</div>
++              {user &&
++                <button className='sound-rec-save' disabled={!!saving || saved.mine} onClick={() => this.saveTo('mine')}>
++                  {saved.mine ? 'Saved to My Sounds ✓' : saving === 'mine' ? 'Saving...' : 'Save to My Sounds'}
++                </button>}
++              {user && user.role === 'teacher' &&
++                <button className='sound-rec-save' disabled={!!saving || saved.class} onClick={() => this.saveTo('class')}>
++                  {saved.class ? 'Saved to Class Sounds ✓' : saving === 'class' ? 'Saving...' : 'Save to Class Sounds'}
++                </button>}
++              <button className='sound-rec-save' disabled={saved.asset} onClick={this.addAssetOnly}>
++                {saved.asset ? 'In the Asset Library ✓' : 'Add to Asset Library only'}
++              </button>
++              {!user && <div className='sound-rec-tip'>Sign in with My Work to save sounds you can use in any animation.</div>}
++            </div>
 +          </div>}
 +
 +      </div>
@@ -6067,10 +6163,10 @@ index 0000000..f503c33
 +export default SoundRecorder;
 diff --git a/src/Editor/Modals/SoundLibrary/_soundlibrary.scss b/src/Editor/Modals/SoundLibrary/_soundlibrary.scss
 new file mode 100644
-index 0000000..0788acc
+index 0000000..dd4ccc7
 --- /dev/null
 +++ b/src/Editor/Modals/SoundLibrary/_soundlibrary.scss
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,262 @@
 +@import 'Editor/_wickbrand.scss';
 +
 +.sound-lib-modal-body {
@@ -6319,6 +6415,20 @@ index 0000000..0788acc
 +}
 +.sound-rec-note { font-size: 17px; max-width: 520px; margin-bottom: 12px; }
 +.sound-rec-tip { font-size: 13px; color: $editor-modal-text-gray; margin-top: 18px; max-width: 520px; }
++
++/* Keeping a recording for later */
++.sound-rec-keep { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
++.sound-rec-keep-label { flex-basis: 100%; text-align: center; font-size: 13px; opacity: 0.8; }
++.sound-rec-save {
++  height: 38px; padding: 0 14px; border: 2px solid #1EE29A; border-radius: 19px; background: transparent;
++  color: #1EE29A; font-weight: bold; font-size: 14px; cursor: pointer; touch-action: manipulation;
++}
++.sound-rec-save:disabled { opacity: 0.7; cursor: default; }
++.sound-lib-delete {
++  min-width: 34px; height: 34px; margin-left: 6px; border: none; border-radius: 17px; background: rgba(255, 255, 255, 0.08);
++  color: #ccc; cursor: pointer; touch-action: manipulation; font-weight: bold;
++}
++.sound-lib-delete-sure { background: #e03131; color: #fff; padding: 0 10px; }
 diff --git a/src/Editor/Modals/WelcomeMessage/WelcomeMessage.jsx b/src/Editor/Modals/WelcomeMessage/WelcomeMessage.jsx
 index bbd6314..c2a1cfe 100644
 --- a/src/Editor/Modals/WelcomeMessage/WelcomeMessage.jsx
@@ -7150,10 +7260,10 @@ index f156841..8a781f0 100644
  .mobile-menu-overlay {
 diff --git a/src/cloud/cloud.js b/src/cloud/cloud.js
 new file mode 100644
-index 0000000..133eccb
+index 0000000..43a0d91
 --- /dev/null
 +++ b/src/cloud/cloud.js
-@@ -0,0 +1,634 @@
+@@ -0,0 +1,660 @@
 +/*
 + * Cloud saves, student logins and Learn publishing, backed by Firebase
 + * (Authentication + Cloud Firestore, both on the free Spark plan).
@@ -7752,6 +7862,31 @@ index 0000000..133eccb
 +  loadClassSound (id) { return B() ? B().loadClassSound(id) : readChunked(db.collection('classSounds').doc(id)); },
 +  deleteClassSound (id) { return B() ? B().deleteClassSound(id) : deleteChunked(db.collection('classSounds').doc(id)); },
 +
++  /* ----- My Sounds (each person's own recordings, in any project) ----- */
++
++  async listMySounds () {
++    if (B()) return B().listMySounds();
++    if (!currentUser) return [];
++    let snap = await db.collection('mySounds').where('owner', '==', currentUser.uid).get();
++    return snap.docs.map(d => Object.assign({ id: d.id, mine: true }, d.data()))
++      .filter(x => x.chunkCount > 0)
++      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
++  },
++
++  async uploadMySound ({ name, seconds, blob }) {
++    if (B()) return B().uploadMySound({ name, seconds, blob });
++    let ref = db.collection('mySounds').doc();
++    try {
++      return await writeChunked(ref, { owner: currentUser.uid, name: name, seconds: seconds || 1, type: blob.type || 'audio/wav' }, blob);
++    } catch (e) {
++      if (/permission/i.test(e.code || e.message || '')) throw new Error('rules-outdated-sounds');
++      throw e;
++    }
++  },
++
++  loadMySound (id) { return B() ? B().loadMySound(id) : readChunked(db.collection('mySounds').doc(id)); },
++  deleteMySound (id) { return B() ? B().deleteMySound(id) : deleteChunked(db.collection('mySounds').doc(id)); },
++
 +  /* ----- which online project is open in the editor ----- */
 +
 +  /** Remembers that the editor's project (by its uuid) came from online project `id`. */
@@ -7765,6 +7900,7 @@ index 0000000..133eccb
 +    if (/code-taken/.test(code)) return 'Another class already uses that code. Try a different one.';
 +    if (/code-bad/.test(code)) return 'A class code needs 4 to 12 letters or numbers.';
 +    if (/avatar-too-big/.test(code)) return 'That drawing is too detailed to save. Try clearing a little and saving again.';
++    if (/rules-outdated-sounds/.test(code)) return 'Saving sounds needs the newest online rules. Ask your teacher to update the Firebase rules.';
 +    if (/rules-outdated-give/.test(code)) return 'The online rules need updating before you can give students work. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules), publish, and try again.';
 +    if (/rules-outdated/.test(code)) return 'The online rules need updating before class codes can change. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules), publish, and try again.';
 +    if (/not-wick/.test(code)) return "That file isn't a Wick or Keyflame project (.wick).";
