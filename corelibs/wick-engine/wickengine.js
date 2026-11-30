@@ -66011,6 +66011,12 @@ Wick.GUIElement.FramesContainer = class extends Wick.GUIElement {
       ctx.globalAlpha = 1.0;
     } else {
       this.cursor = 'default';
+    } // A selection box only lives while a finger, pen or mouse button is down.
+    // (If the release got lost, don't let it follow the pen around.)
+
+
+    if (this._selectionBox && !this.project.canvasClicked) {
+      this._selectionBox = null;
     } // Selection box
 
 
@@ -67537,6 +67543,13 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
   _onMouseUp(e) {
     // Call mouse event functions on the elements interacted with
     var target = this._getTopMouseTarget();
+    // A box select started on a frame ends there, even if the finger or pen lifted somewhere else.
+    var boxFrom = this.canvasClicked && this._lastClickedElem && this._lastClickedElem._boxSelect ? this._lastClickedElem : null;
+
+    if (boxFrom) {
+      boxFrom.onMouseUp(e);
+      target = null;
+    }
 
     if (this.canvasClicked && this._isDragging) {
       target && target.onMouseUp(e);

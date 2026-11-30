@@ -373,6 +373,23 @@ index 09a03cd..3452bd4 100644
          this._frames.forEach(frame => {
              var layer = timeline.layers[frame._originalLayerIndex + this.moveRows];
              delete frame._originalLayerIndex;
+diff --git a/engine/src/gui/FramesContainer.js b/engine/src/gui/FramesContainer.js
+index 7669eae..0dba53b 100644
+--- a/engine/src/gui/FramesContainer.js
++++ b/engine/src/gui/FramesContainer.js
+@@ -128,6 +128,12 @@ Wick.GUIElement.FramesContainer = class extends Wick.GUIElement {
+             this.cursor = 'default';
+         }
+ 
++        // A selection box only lives while a finger, pen or mouse button is down.
++        // (If the release got lost, don't let it follow the pen around.)
++        if (this._selectionBox && !this.project.canvasClicked) {
++          this._selectionBox = null;
++        }
++
+         // Selection box
+         if(this._selectionBox) {
+             this._selectionBox.draw();
 diff --git a/engine/src/gui/Layer.js b/engine/src/gui/Layer.js
 index da230b1..6d629a9 100644
 --- a/engine/src/gui/Layer.js
@@ -612,6 +629,23 @@ index 0000000..d4e41bc
 +        this.projectWasModified();
 +    }
 +};
+diff --git a/engine/src/gui/Project.js b/engine/src/gui/Project.js
+index f681cb5..efd30c2 100644
+--- a/engine/src/gui/Project.js
++++ b/engine/src/gui/Project.js
+@@ -443,6 +443,12 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
+     _onMouseUp (e) {
+         // Call mouse event functions on the elements interacted with
+         var target = this._getTopMouseTarget();
++        // A box select started on a frame ends there, even if the finger or pen lifted somewhere else.
++        var boxFrom = this.canvasClicked && this._lastClickedElem && this._lastClickedElem._boxSelect ? this._lastClickedElem : null;
++        if (boxFrom) {
++          boxFrom.onMouseUp(e);
++          target = null;
++        }
+         if(this.canvasClicked && this._isDragging) {
+             target && target.onMouseUp(e);
+         } else if (this.canvasClicked && this._lastClickedElem === target) {
 diff --git a/engine/src/tools/Cursor.js b/engine/src/tools/Cursor.js
 index c7bb275..802583a 100644
 --- a/engine/src/tools/Cursor.js
