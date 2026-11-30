@@ -1,28 +1,46 @@
 diff --git a/engine/src/base/Layer.js b/engine/src/base/Layer.js
-index d2b170a..b3bae3e 100644
+index d2b170a..27f0456 100644
 --- a/engine/src/base/Layer.js
 +++ b/engine/src/base/Layer.js
-@@ -33,6 +33,7 @@ Wick.Layer = class extends Wick.Base {
+@@ -33,6 +33,8 @@ Wick.Layer = class extends Wick.Base {
          this.locked = args.locked === undefined ? false : args.locked;
          this.hidden = args.hidden === undefined ? false : args.hidden;
          this.name = args.name || null;
 +        this._isGuide = args.isGuide;
++        this.maskMode = args.maskMode;
      }
  
      _serialize (args) {
-@@ -40,6 +41,7 @@ Wick.Layer = class extends Wick.Base {
+@@ -40,6 +42,8 @@ Wick.Layer = class extends Wick.Base {
  
          data.locked = this.locked;
          data.hidden = this.hidden;
 +        if (typeof this._isGuide === 'boolean') data.isGuide = this._isGuide;
++        if (this._maskMode) data.maskMode = this._maskMode;
  
          return data;
      }
-@@ -49,6 +51,31 @@ Wick.Layer = class extends Wick.Base {
+@@ -49,6 +53,47 @@ Wick.Layer = class extends Wick.Base {
  
          this.locked = data.locked;
          this.hidden = data.hidden;
 +        this._isGuide = data.isGuide;
++        this.maskMode = data.maskMode;
++    }
++
++    /**
++     * How this layer works with the layers around it:
++     * null = normal, 'clip' = only shows where the layer below has paint,
++     * 'mask' = its shapes are a window for the 'masked' layers under it,
++     * 'masked' = only shows through the mask layer above.
++     * @type {string}
++     */
++    get maskMode () {
++        return this._maskMode || null;
++    }
++
++    set maskMode (maskMode) {
++        this._maskMode = ['clip', 'mask', 'masked'].indexOf(maskMode) !== -1 ? maskMode : null;
 +    }
 +
 +    /**
@@ -356,13 +374,28 @@ index 09a03cd..3452bd4 100644
              var layer = timeline.layers[frame._originalLayerIndex + this.moveRows];
              delete frame._originalLayerIndex;
 diff --git a/engine/src/gui/Layer.js b/engine/src/gui/Layer.js
-index da230b1..aaa4fcc 100644
+index da230b1..6d629a9 100644
 --- a/engine/src/gui/Layer.js
 +++ b/engine/src/gui/Layer.js
-@@ -54,6 +54,20 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
+@@ -54,6 +54,35 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
                  this.projectWasModified();
              }
          });
++        this.maskButton = new Wick.GUIElement.LayerButton(model, {
++            toggledTooltip: 'Clipping and masking',
++            untoggledTooltip: 'Clipping and masking',
++            toggledIcon: 'layer_mode',
++            untoggledIcon: 'layer_mode',
++            isToggledFn: () => {
++                return !!this.model.maskMode;
++            },
++            clickFn: () => {
++                this.model.activate();
++                var hooks = Wick.GUIElement.editorHooks;
++                if (hooks && hooks.openLayerMode) hooks.openLayerMode(this.model);
++                this.projectWasModified();
++            }
++        });
 +        this.guideButton = new Wick.GUIElement.LayerButton(model, {
 +            toggledTooltip: 'Guide layer: left out of exports. Tap to export it again.',
 +            untoggledTooltip: 'Make this a guide layer (left out of exports)',
@@ -380,7 +413,7 @@ index da230b1..aaa4fcc 100644
      }
  
      draw () {
-@@ -98,6 +112,24 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
+@@ -98,6 +127,34 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
              ctx.roundRect(0, 0, width, height, Wick.GUIElement.LAYER_LABEL_BORDER_RADIUS);
              ctx.fill();
              ctx.stroke();
@@ -402,25 +435,39 @@ index da230b1..aaa4fcc 100644
 +                ctx.fillStyle = '#2b3a99';
 +                ctx.fillText('GUIDE', width - ctx.measureText('GUIDE').width - 8, height - 6);
 +            }
++
++            // Clipping and mask layers: a colored edge and a small tag
++            var maskMode = this.model.maskMode;
++            if (maskMode) {
++                var tagText = {clip: 'CLIP ↓', mask: 'MASK', masked: 'MASKED'}[maskMode];
++                ctx.fillStyle = maskMode === 'clip' ? '#d9822b' : '#8a4fd6';
++                ctx.fillRect(0, 3, 5, height - 6);
++                ctx.font = 'bold 9px ' + Wick.GUIElement.LAYER_LABEL_FONT_FAMILY;
++                ctx.fillText(tagText, width - ctx.measureText(tagText).width - 8, 11);
++            }
          ctx.restore();
  
          // Label text
-@@ -110,7 +142,7 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
+@@ -110,7 +167,7 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
          ctx.fillStyle = this.model.isActive
            ? Wick.GUIElement.LAYER_LABEL_ACTIVE_FONT_COLOR
            : Wick.GUIElement.LAYER_LABEL_INACTIVE_FONT_COLOR;
 -        ctx.fillText(this.model.name, 57, this.gridCellHeight / 2 + 6);
-+        ctx.fillText(this.model.name, 77, this.gridCellHeight / 2 + 6);
++        ctx.fillText(this.model.name, 97, this.gridCellHeight / 2 + 6);
          ctx.restore();
  
          // Buttons
-@@ -124,6 +156,11 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
+@@ -124,6 +181,15 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
              this.lockButton.draw(this.model.locked ? 'lock_closed' : 'lock_open', this.model.locked);
          ctx.restore();
  
 +        ctx.save();
 +        ctx.translate(60, this.gridCellHeight / 2);
 +            this.guideButton.draw();
++        ctx.restore();
++        ctx.save();
++        ctx.translate(80, this.gridCellHeight / 2);
++        this.maskButton.draw();
 +        ctx.restore();
 +
          // Reordering ghost
@@ -566,7 +613,7 @@ index 0000000..d4e41bc
 +    }
 +};
 diff --git a/engine/src/tools/Cursor.js b/engine/src/tools/Cursor.js
-index c7bb275..234c04c 100644
+index c7bb275..802583a 100644
 --- a/engine/src/tools/Cursor.js
 +++ b/engine/src/tools/Cursor.js
 @@ -114,6 +114,8 @@ Wick.Tools.Cursor = class extends Wick.Tool {
@@ -596,19 +643,293 @@ index c7bb275..234c04c 100644
                  this.fireEvent({eventName: 'canvasModified', actionName: 'cursorDrag'});
              }
          }
+@@ -209,10 +215,10 @@ Wick.Tools.Cursor = class extends Wick.Tool {
+             }
+ 
+             // You can't select individual children in a group, you can only select the whole thing.
+-            if (newHitResult.item.parent.parent) {
++            if (Wick.Tools.isNested(newHitResult.item)) {
+                 newHitResult.type = 'fill';
+ 
+-                while (newHitResult.item.parent.parent) {
++                while (Wick.Tools.isNested(newHitResult.item)) {
+                     newHitResult.item = newHitResult.item.parent;
+                 }
+             }
+diff --git a/engine/src/tools/PathCursor.js b/engine/src/tools/PathCursor.js
+index 3d5b284..bbe16b5 100644
+--- a/engine/src/tools/PathCursor.js
++++ b/engine/src/tools/PathCursor.js
+@@ -288,10 +288,10 @@ Wick.Tools.PathCursor = class extends Wick.Tool {
+             }
+ 
+             // You can't select individual children in a group, you can only select the whole thing.
+-            if (newHitResult.item.parent.parent) {
++            if (Wick.Tools.isNested(newHitResult.item)) {
+                 newHitResult.type = 'fill';
+ 
+-                while (newHitResult.item.parent.parent) {
++                while (Wick.Tools.isNested(newHitResult.item)) {
+                     newHitResult.item = newHitResult.item.parent;
+                 }
+             }
+diff --git a/engine/src/tools/Text.js b/engine/src/tools/Text.js
+index 7ca8938..01fd0ef 100644
+--- a/engine/src/tools/Text.js
++++ b/engine/src/tools/Text.js
+@@ -60,7 +60,7 @@ Wick.Tools.Text = class extends Wick.Tool {
+     onMouseMove (e) {
+         super.onMouseMove(e);
+ 
+-        if(e.item && e.item.className === 'PointText' && !e.item.parent.parent) {
++        if(e.item && e.item.className === 'PointText' && !Wick.Tools.isNested(e.item)) {
+             this.hoveredOverText = e.item;
+             this.setCursor('text');
+         } else {
+diff --git a/engine/src/tools/Tool.js b/engine/src/tools/Tool.js
+index 0c44122..1427807 100644
+--- a/engine/src/tools/Tool.js
++++ b/engine/src/tools/Tool.js
+@@ -305,3 +305,15 @@ Wick.Tool = class {
+ }
+ 
+ Wick.Tools = {};
++
++/**
++ * Is this paper item deeper than directly inside a frame's layer?
++ * (Frame layers can sit inside clipping and mask groups.)
++ */
++Wick.Tools.isNested = function (item) {
++    var parent = item.parent;
++    if (!parent || !parent.parent) return false;
++    var type = parent.parent.data && parent.parent.data.wickType;
++    return !(type === 'clipgroup' || type === 'maskgroup');
++};
++
+diff --git a/engine/src/view/View.Layer.js b/engine/src/view/View.Layer.js
+index b6d4d2b..6946a59 100644
+--- a/engine/src/view/View.Layer.js
++++ b/engine/src/view/View.Layer.js
+@@ -42,6 +42,7 @@ Wick.View.Layer = class extends Wick.View {
+ 
+             frame.view.objectsLayer.locked = false;
+             frame.view.objectsLayer.opacity = 1.0;
++            frame.view.objectsLayer.blendMode = 'normal';
+         }
+ 
+         // Disable mouse events on layers if they are locked.
+@@ -98,5 +99,6 @@ Wick.View.Layer = class extends Wick.View {
+ 
+         frame.view.objectsLayer.locked = true;
+         frame.view.objectsLayer.opacity = opacity;
++        frame.view.objectsLayer.blendMode = 'normal';
+     }
+ }
+diff --git a/engine/src/view/View.Project.js b/engine/src/view/View.Project.js
+index 69315c3..387952b 100644
+--- a/engine/src/view/View.Project.js
++++ b/engine/src/view/View.Project.js
+@@ -377,8 +377,7 @@ Wick.View.Project = class extends Wick.View {
+ 
+         // Generate frame layers
+         this.model.focus.timeline.view.render();
+-        this.model.focus.timeline.view.frameLayers.forEach(layer => {
+-            this.paper.project.addLayer(layer);
++        var activateIfActive = layer => {
+             if (this.model.project &&
+                 this.model.project.activeFrame &&
+                 !layer.locked &&
+@@ -386,6 +385,16 @@ Wick.View.Project = class extends Wick.View {
+                 layer.data.wickUUID === this.model.project.activeFrame.uuid) {
+                 layer.activate();
+             }
++            // Clipping and mask groups hold frame layers inside them.
++            if (layer.data.wickType === 'clipgroup' || layer.data.wickType === 'maskgroup') {
++                layer.children.forEach(child => {
++                    if (child instanceof paper.Layer) activateIfActive(child);
++                });
++            }
++        };
++        this.model.focus.timeline.view.frameLayers.forEach(layer => {
++            this.paper.project.addLayer(layer);
++            activateIfActive(layer);
+         });
+ 
+         // Render selection
 diff --git a/engine/src/view/View.Timeline.js b/engine/src/view/View.Timeline.js
-index 7cb9e16..7bf09a0 100644
+index 7cb9e16..c478065 100644
 --- a/engine/src/view/View.Timeline.js
 +++ b/engine/src/view/View.Timeline.js
-@@ -30,6 +30,9 @@ Wick.View.Timeline = class extends Wick.View {
+@@ -29,14 +29,138 @@ Wick.View.Timeline = class extends Wick.View {
+     render () {
          this.frameLayers = [];
  
-         var layersInRenderOrder = this.model.layers.filter(layer => {
+-        var layersInRenderOrder = this.model.layers.filter(layer => {
++        var project = this.model.project;
++        var layers = this.model.layers; // top layer first
++        var n = layers.length;
++        var paperScope = this.paper;
++
++        var shows = layer => {
 +            // Layers named "Notes" or "Annotations" are teaching notes: visible while editing,
 +            // never in exported or published animations.
 +            if (layer.isLeftOutOfRender) return false;
              return layer.project.isPublished || !layer.hidden;
-         }).reverse();
+-        }).reverse();
++        };
++        var mode = layers.map(layer => layer.maskMode);
++
++        // A clipping layer sticks to the first non-clipping layer under it.
++        var baseOf = i => {
++            for (var j = i + 1; j < n; j++) {
++                if (mode[j] !== 'clip') return mode[j] === 'mask' ? -1 : j;
++            }
++            return -1;
++        };
++
++        // A masked layer belongs to the nearest mask layer above it.
++        var maskOf = i => {
++            if (mode[i] !== 'masked') return -1;
++            for (var j = i - 1; j >= 0; j--) {
++                if (mode[j] === 'mask') return j;
++                if (mode[j] !== 'masked' && mode[j] !== 'clip') return -1;
++            }
++            return -1;
++        };
++
++        // Drawing things into their own little canvas first keeps clipping and masking
++        // from touching anything outside the group.
++        var makeGroup = kind => {
++            var group = new paperScope.Layer({insert: false});
++            group.blendMode = 'source-over';
++            group.data.wickType = kind;
++            return group;
++        };
++
++        var waiting = {}; // mask index -> [{onion, main}]
++
++        for (var i = n - 1; i >= 0; i--) {
++            var layer = layers[i];
++
++            if (mode[i] === 'clip' && baseOf(i) !== -1) continue;
++
++            if (mode[i] === 'mask') {
++                var group = waiting[i] || [];
++                var onionAll = [];
++                var mainAll = [];
++                group.forEach(g => {
++                    onionAll = onionAll.concat(g.onion);
++                    mainAll = mainAll.concat(g.main);
++                });
++
++                if (!shows(layer)) {
++                    // A hidden mask lets everything under it show.
++                    this.frameLayers = this.frameLayers.concat(onionAll, mainAll);
++                    continue;
++                }
++
++                layer.view.render();
++                var maskFrameLayers = layer.view.activeFrameLayers;
++                this.frameLayers = this.frameLayers.concat(onionAll);
++
++                if (mainAll.length && maskFrameLayers.length) {
++                    var maskGroup = makeGroup('maskgroup');
++                    maskGroup.addChildren(mainAll);
++                    var area = maskGroup.strokeBounds.expand(2);
++                    maskFrameLayers.forEach(frameLayer => {
++                        var shape = frameLayer.clone({insert: false});
++                        shape.locked = true;
++                        shape.opacity = 1;
++                        shape.data = {wickType: 'maskshape'};
++                        // A see-through box the size of the masked art, so everything outside the shape is cut away too.
++                        shape.insertChild(0, new paperScope.Path.Rectangle({
++                            rectangle: area,
++                            fillColor: new paperScope.Color(0, 0, 0, 0),
++                            insert: false,
++                        }));
++                        shape.blendMode = 'destination-in';
++                        maskGroup.addChild(shape);
++                    });
++                    this.frameLayers.push(maskGroup);
++                }
++
++                // While you're working on the mask layer, see its shapes faintly on top so you can edit them.
++                var editingMask = !project.playing && !project.isPublished
++                    && layer.parentClip && layer.parentClip.isFocus
++                    && project.activeLayer === layer;
++                if (editingMask) {
++                    this.frameLayers = this.frameLayers.concat(layer.view.onionSkinnedFramesLayers);
++                    maskFrameLayers.forEach(frameLayer => {
++                        frameLayer.opacity = 0.35;
++                        this.frameLayers.push(frameLayer);
++                    });
++                }
++                continue;
++            }
++
++            if (!shows(layer)) continue;
+ 
+-        layersInRenderOrder.forEach(layer => {
+             layer.view.render();
+-            this.frameLayers = this.frameLayers.concat(layer.view.onionSkinnedFramesLayers);
+-            this.frameLayers = this.frameLayers.concat(layer.view.activeFrameLayers);
+-        });
++            var onion = layer.view.onionSkinnedFramesLayers.slice();
++            var main = layer.view.activeFrameLayers.slice();
++
++            // Clipping layers stacked right above this one only show where this layer has paint.
++            var clipped = [];
++            for (var c = i - 1; c >= 0 && mode[c] === 'clip'; c--) {
++                var clipLayer = layers[c];
++                if (!shows(clipLayer)) continue;
++                clipLayer.view.render();
++                onion = onion.concat(clipLayer.view.onionSkinnedFramesLayers);
++                clipLayer.view.activeFrameLayers.forEach(frameLayer => {
++                    frameLayer.blendMode = 'source-atop';
++                    clipped.push(frameLayer);
++                });
++            }
++            if (clipped.length && main.length) {
++                var clipGroup = makeGroup('clipgroup');
++                clipGroup.addChildren(main.concat(clipped));
++                main = [clipGroup];
++            }
++
++            var maskIndex = maskOf(i);
++            if (maskIndex !== -1) {
++                (waiting[maskIndex] = waiting[maskIndex] || []).push({onion: onion, main: main});
++            } else {
++                this.frameLayers = this.frameLayers.concat(onion, main);
++            }
++        }
+     }
++
+ }
+diff --git a/engine/src/view/paper-ext/Paper.SelectionBox.js b/engine/src/view/paper-ext/Paper.SelectionBox.js
+index 8c4ae20..7dedc79 100644
+--- a/engine/src/view/paper-ext/Paper.SelectionBox.js
++++ b/engine/src/view/paper-ext/Paper.SelectionBox.js
+@@ -147,9 +147,18 @@ paper.SelectionBox = class {
+ 
+     _getSelectableLayers () {
+         var self = this;
+-        return this.paper.project.layers.filter(layer => {
+-            return !layer.locked;
+-        });
++        var layers = [];
++        // Clipping and mask groups hold frame layers inside them.
++        var add = layer => {
++            if (layer.locked) return;
++            if (layer.data.wickType === 'clipgroup' || layer.data.wickType === 'maskgroup') {
++                layer.children.forEach(child => { if (child instanceof paper.Layer) add(child); });
++            } else {
++                layers.push(layer);
++            }
++        };
++        this.paper.project.layers.forEach(add);
++        return layers;
+     }
+ };
  
 diff --git a/engine/src/view/paper-ext/Paper.SelectionWidget.js b/engine/src/view/paper-ext/Paper.SelectionWidget.js
 index a668396..aa6e09e 100644
@@ -660,28 +981,6 @@ index 46a1e31..2c2aaf0 100644
 -}
 +}
 \ No newline at end of file
-diff --git a/public/corelibs/video/worker-asm.js b/public/corelibs/video/worker-asm.js
-index 15dc502..366b047 100644
---- a/public/corelibs/video/worker-asm.js
-+++ b/public/corelibs/video/worker-asm.js
-@@ -1,4 +1,16 @@
--importScripts('ffmpeg.js');
-+// ffmpeg.js is split in two so each file stays under the host's size limit.
-+importScripts('ffmpeg.part1.js', 'ffmpeg.part2.js');
-+(function () {
-+  var code = self.__ffsrc.join('');
-+  self.__ffsrc = null;
-+  try {
-+    var url = URL.createObjectURL(new Blob([code], {type: 'text/javascript'}));
-+    importScripts(url);
-+    URL.revokeObjectURL(url);
-+  } catch (e) {
-+    (0, eval)(code);
-+  }
-+})();
- 
- var now = Date.now;
- 
 diff --git a/public/index.html b/public/index.html
 index 8a95456..ba6d485 100644
 --- a/public/index.html
@@ -774,1560 +1073,8 @@ index 8a95456..ba6d485 100644
      </div>
      <div id="wait-overlay">
        Please wait...
-diff --git a/public/manifest.json b/public/manifest.json
-index a44f8a0..b9d7ba4 100644
---- a/public/manifest.json
-+++ b/public/manifest.json
-@@ -1,6 +1,6 @@
- {
--  "short_name": "Wick Editor",
--  "name": "Wick Editor",
-+  "short_name": "Keyflame",
-+  "name": "Keyflame",
-   "icons": [
-     {
-       "src": "favicon.ico",
-diff --git a/public/preloader-animation.css b/public/preloader-animation.css
-index c0f4543..d821d53 100644
---- a/public/preloader-animation.css
-+++ b/public/preloader-animation.css
-@@ -24,6 +24,23 @@
-     animation: float .6s ease-in-out infinite alternate;
- }
- 
-+.flashy svg { width: 100%; height: 100%; overflow: visible; }
-+
-+.powered-by {
-+    position: absolute;
-+    right: 16px;
-+    bottom: 14px;
-+    display: flex;
-+    align-items: center;
-+    gap: 8px;
-+    font: bold 14px 'Nunito Sans', Nunito, sans-serif;
-+    color: #fff;
-+    opacity: 0.9;
-+}
-+
-+.powered-by-ghost { display: inline-block; width: 26px; height: 26px; }
-+.powered-by-ghost svg { width: 100%; height: 100%; }
-+
- .flashy-shadow {
-     position: absolute;
-     top: calc(50% + 70px);
-diff --git a/public/sounds/README.md b/public/sounds/README.md
-new file mode 100644
-index 0000000..42281ef
---- /dev/null
-+++ b/public/sounds/README.md
-@@ -0,0 +1,13 @@
-+# Sound library
-+
-+Sounds for the Sounds tab of the Builtin Library (the + button in the Asset Library).
-+
-+- **Memes** are meme sounds the site owner added from his own collection. They are not CC0.
-+- **Whooshes & Hits**, **Drums & Music** and **Robots & Glitch** come from the Sonic Pi sample library (via Adafruit's Sound Samples), all CC0 from Freesound.org.
-+- **Everyday** comes from Adafruit's Sound Samples ("sounds of adafruit"), CC0, plus a few Sonic Pi samples.
-+- **Interface** is from Kenney's Interface Sounds (kenney.nl), CC0.
-+- **Game Blips** are the sounds that ship with the Wick Editor. Each is CC0 from Freesound.org; the credit and link for each one are in `catalog.json`.
-+
-+A sound pack you bought for your own use usually can't be posted here; check its license first.
-+
-+To add a sound: put the `.mp3` in a category folder and add an entry to `catalog.json` (`category`, `name`, `file`, `seconds`, `credit`, `license`).
-diff --git a/public/sounds/catalog.json b/public/sounds/catalog.json
-new file mode 100644
-index 0000000..c11d425
---- /dev/null
-+++ b/public/sounds/catalog.json
-@@ -0,0 +1,1485 @@
-+{
-+ "categories": [
-+  "Memes",
-+  "Whooshes & Hits",
-+  "Everyday",
-+  "Drums & Music",
-+  "Robots & Glitch",
-+  "Interface",
-+  "Game Blips"
-+ ],
-+ "sounds": [
-+  {
-+   "category": "Memes",
-+   "name": "2000 Years Later",
-+   "file": "memes/2000-years-later.mp3",
-+   "seconds": 3.6,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "67",
-+   "file": "memes/67.mp3",
-+   "seconds": 1.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Ack",
-+   "file": "memes/ack.mp3",
-+   "seconds": 5.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Applause",
-+   "file": "memes/applause.mp3",
-+   "seconds": 7.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Are You Out of Your Mind",
-+   "file": "memes/are-you-out-of-your-mind.mp3",
-+   "seconds": 3.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Aura",
-+   "file": "memes/aura.mp3",
-+   "seconds": 12.9,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Baby Boo",
-+   "file": "memes/baby-boo.mp3",
-+   "seconds": 2.4,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Baby Laugh",
-+   "file": "memes/baby-laugh.mp3",
-+   "seconds": 6.6,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Bo Womp",
-+   "file": "memes/bo-womp.mp3",
-+   "seconds": 1.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Bombastic Side Eye",
-+   "file": "memes/bombastic-side-eye.mp3",
-+   "seconds": 6.4,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Bone Crack",
-+   "file": "memes/bone-crack.mp3",
-+   "seconds": 1.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Bruh",
-+   "file": "memes/bruh.mp3",
-+   "seconds": 0.9,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Buzzer",
-+   "file": "memes/buzzer.mp3",
-+   "seconds": 1.2,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Cat Laugh",
-+   "file": "memes/cat-laugh.mp3",
-+   "seconds": 3.6,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Crickets",
-+   "file": "memes/crickets.mp3",
-+   "seconds": 5.4,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Crowd Gasp",
-+   "file": "memes/crowd-gasp.mp3",
-+   "seconds": 1.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Dexter",
-+   "file": "memes/dexter.mp3",
-+   "seconds": 10.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Didn't Have To",
-+   "file": "memes/didn-t-have-to.mp3",
-+   "seconds": 19.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Discord Notification",
-+   "file": "memes/discord-notification.mp3",
-+   "seconds": 0.5,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Elevator Music",
-+   "file": "memes/elevator-music.mp3",
-+   "seconds": 10.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Error",
-+   "file": "memes/error.mp3",
-+   "seconds": 1.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Get Out",
-+   "file": "memes/get-out.mp3",
-+   "seconds": 1.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Goku Drip",
-+   "file": "memes/goku-drip.mp3",
-+   "seconds": 4.9,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Happy Happy Happy",
-+   "file": "memes/happy-happy-happy.mp3",
-+   "seconds": 7.5,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Helicopter Helicopter",
-+   "file": "memes/helicopter-helicopter.mp3",
-+   "seconds": 10.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Huh?",
-+   "file": "memes/huh.mp3",
-+   "seconds": 0.3,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "iPhone Notification",
-+   "file": "memes/iphone-notification.mp3",
-+   "seconds": 4.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "JJK Battle",
-+   "file": "memes/jjk-battle.mp3",
-+   "seconds": 18.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Lightsaber On",
-+   "file": "memes/lightsaber-on.mp3",
-+   "seconds": 2.8,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Lizard",
-+   "file": "memes/lizard.mp3",
-+   "seconds": 1.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Lizard Repeat",
-+   "file": "memes/lizard-repeat.mp3",
-+   "seconds": 10.3,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Mario Coin",
-+   "file": "memes/mario-coin.mp3",
-+   "seconds": 2.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Minecraft Eating",
-+   "file": "memes/minecraft-eating.mp3",
-+   "seconds": 1.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Minecraft Hurt",
-+   "file": "memes/minecraft-hurt.mp3",
-+   "seconds": 0.4,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Mouse Click",
-+   "file": "memes/mouse-click.mp3",
-+   "seconds": 1.5,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Moving Stone",
-+   "file": "memes/moving-stone.mp3",
-+   "seconds": 1.8,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Mr Krabs Walking",
-+   "file": "memes/mr-krabs-walking.mp3",
-+   "seconds": 2.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Oh My God",
-+   "file": "memes/oh-my-god.mp3",
-+   "seconds": 1.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "OIIA OIIA",
-+   "file": "memes/oiia-oiia.mp3",
-+   "seconds": 5.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Price Is Wrong",
-+   "file": "memes/price-is-wrong.mp3",
-+   "seconds": 5.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Rizz",
-+   "file": "memes/rizz.mp3",
-+   "seconds": 1.9,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Rizzbot Laugh",
-+   "file": "memes/rizzbot-laugh.mp3",
-+   "seconds": 2.4,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Romance",
-+   "file": "memes/romance.mp3",
-+   "seconds": 5.9,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Run!",
-+   "file": "memes/run.mp3",
-+   "seconds": 8.3,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Sad Meow Song",
-+   "file": "memes/sad-meow-song.mp3",
-+   "seconds": 25.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Screaming Tree Chicken",
-+   "file": "memes/screaming-tree-chicken.mp3",
-+   "seconds": 5.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Snore (Mimimimi)",
-+   "file": "memes/snore-mimimimi.mp3",
-+   "seconds": 5.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Sponge Stank",
-+   "file": "memes/sponge-stank.mp3",
-+   "seconds": 2.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "SpongeBob Fail",
-+   "file": "memes/spongebob-fail.mp3",
-+   "seconds": 3.4,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "SpongeBob Walking",
-+   "file": "memes/spongebob-walking.mp3",
-+   "seconds": 5.7,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Squidward Walking",
-+   "file": "memes/squidward-walking.mp3",
-+   "seconds": 3.5,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Super Mario Lose",
-+   "file": "memes/super-mario-lose.mp3",
-+   "seconds": 9.9,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Taco Bell",
-+   "file": "memes/taco-bell.mp3",
-+   "seconds": 2.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "The Undertaker",
-+   "file": "memes/the-undertaker.mp3",
-+   "seconds": 4.2,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Vine Boom",
-+   "file": "memes/vine-boom.mp3",
-+   "seconds": 1.3,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Vine Boom (Bass)",
-+   "file": "memes/vine-boom-bass.mp3",
-+   "seconds": 3.5,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Vine Boom (Longer)",
-+   "file": "memes/vine-boom-longer.mp3",
-+   "seconds": 3.1,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Weave",
-+   "file": "memes/weave.mp3",
-+   "seconds": 0.6,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "What Bottom Text",
-+   "file": "memes/what-bottom-text.mp3",
-+   "seconds": 9.0,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Windows XP Shutdown",
-+   "file": "memes/windows-xp-shutdown.mp3",
-+   "seconds": 3.3,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Wow",
-+   "file": "memes/wow.mp3",
-+   "seconds": 4.2,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Yaaay",
-+   "file": "memes/yaaay.mp3",
-+   "seconds": 8.2,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Memes",
-+   "name": "Yoshi Tongue",
-+   "file": "memes/yoshi-tongue.mp3",
-+   "seconds": 0.2,
-+   "credit": "Meme sound",
-+   "license": "Added by the teacher"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Swoosh",
-+   "file": "whooshes-hits/swoosh.mp3",
-+   "seconds": 0.7,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Swish",
-+   "file": "whooshes-hits/swish.mp3",
-+   "seconds": 0.4,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Soft Swoosh",
-+   "file": "whooshes-hits/soft-swoosh.mp3",
-+   "seconds": 1.9,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Dark Whoosh",
-+   "file": "whooshes-hits/dark-whoosh.mp3",
-+   "seconds": 3.7,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Impact",
-+   "file": "whooshes-hits/impact.mp3",
-+   "seconds": 1.1,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Heavy Impact",
-+   "file": "whooshes-hits/heavy-impact.mp3",
-+   "seconds": 0.9,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Movie Boom",
-+   "file": "whooshes-hits/movie-boom.mp3",
-+   "seconds": 8.0,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Boom",
-+   "file": "whooshes-hits/boom.mp3",
-+   "seconds": 1.8,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Snap",
-+   "file": "whooshes-hits/snap.mp3",
-+   "seconds": 0.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Finger Snap",
-+   "file": "whooshes-hits/finger-snap.mp3",
-+   "seconds": 0.2,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Bass Drop",
-+   "file": "whooshes-hits/bass-drop.mp3",
-+   "seconds": 2.4,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Rewind",
-+   "file": "whooshes-hits/rewind.mp3",
-+   "seconds": 2.7,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Record Backspin",
-+   "file": "whooshes-hits/record-backspin.mp3",
-+   "seconds": 1.1,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Whooshes & Hits",
-+   "name": "Record Scratch",
-+   "file": "whooshes-hits/record-scratch.mp3",
-+   "seconds": 0.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Door",
-+   "file": "everyday/door.mp3",
-+   "seconds": 0.7,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Door Close",
-+   "file": "everyday/door-close.mp3",
-+   "seconds": 1.2,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Creaky Door",
-+   "file": "everyday/creaky-door.mp3",
-+   "seconds": 2.5,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Drawer Open",
-+   "file": "everyday/drawer-open.mp3",
-+   "seconds": 1.1,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Drawer Roll",
-+   "file": "everyday/drawer-roll.mp3",
-+   "seconds": 1.5,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Cardboard Cut",
-+   "file": "everyday/cardboard-cut.mp3",
-+   "seconds": 1.3,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Bubble Wrap Rustle",
-+   "file": "everyday/bubble-wrap-rustle.mp3",
-+   "seconds": 0.9,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Printer",
-+   "file": "everyday/printer.mp3",
-+   "seconds": 1.5,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Box Drop",
-+   "file": "everyday/box-drop.mp3",
-+   "seconds": 0.5,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Elevator",
-+   "file": "everyday/elevator.mp3",
-+   "seconds": 2.1,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Subway",
-+   "file": "everyday/subway.mp3",
-+   "seconds": 1.9,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Radiator Clank",
-+   "file": "everyday/radiator-clank.mp3",
-+   "seconds": 1.2,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Steam Hiss",
-+   "file": "everyday/steam-hiss.mp3",
-+   "seconds": 3.1,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Bell",
-+   "file": "everyday/bell.mp3",
-+   "seconds": 0.8,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Bell Roll",
-+   "file": "everyday/bell-roll.mp3",
-+   "seconds": 1.7,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Chime",
-+   "file": "everyday/chime.mp3",
-+   "seconds": 0.7,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Snap",
-+   "file": "everyday/snap.mp3",
-+   "seconds": 0.2,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Sleigh Bells",
-+   "file": "everyday/sleigh-bells.mp3",
-+   "seconds": 1.0,
-+   "credit": "Adafruit Sound Samples",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Cash Register",
-+   "file": "everyday/cash-register.mp3",
-+   "seconds": 2.7,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Crow",
-+   "file": "everyday/crow.mp3",
-+   "seconds": 0.5,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Burp",
-+   "file": "everyday/burp.mp3",
-+   "seconds": 0.8,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Phone 1",
-+   "file": "everyday/phone-1.mp3",
-+   "seconds": 1.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Everyday",
-+   "name": "Phone 2",
-+   "file": "everyday/phone-2.mp3",
-+   "seconds": 1.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Drum Roll",
-+   "file": "drums-music/drum-roll.mp3",
-+   "seconds": 6.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Cymbal Crash",
-+   "file": "drums-music/cymbal-crash.mp3",
-+   "seconds": 1.7,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Splash Cymbal",
-+   "file": "drums-music/splash-cymbal.mp3",
-+   "seconds": 2.6,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Kick Drum",
-+   "file": "drums-music/kick-drum.mp3",
-+   "seconds": 0.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Snare",
-+   "file": "drums-music/snare.mp3",
-+   "seconds": 0.5,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "High Tom",
-+   "file": "drums-music/high-tom.mp3",
-+   "seconds": 0.8,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Low Tom",
-+   "file": "drums-music/low-tom.mp3",
-+   "seconds": 1.0,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Cowbell",
-+   "file": "drums-music/cowbell.mp3",
-+   "seconds": 0.4,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Bell Hit",
-+   "file": "drums-music/bell-hit.mp3",
-+   "seconds": 6.8,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Guitar Slide",
-+   "file": "drums-music/guitar-slide.mp3",
-+   "seconds": 4.4,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Guitar Harmonics",
-+   "file": "drums-music/guitar-harmonics.mp3",
-+   "seconds": 3.6,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Choir",
-+   "file": "drums-music/choir.mp3",
-+   "seconds": 1.6,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Piano",
-+   "file": "drums-music/piano.mp3",
-+   "seconds": 2.8,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Drum Loop",
-+   "file": "drums-music/drum-loop.mp3",
-+   "seconds": 1.8,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Safari Loop",
-+   "file": "drums-music/safari-loop.mp3",
-+   "seconds": 8.0,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Tabla Loop",
-+   "file": "drums-music/tabla-loop.mp3",
-+   "seconds": 10.7,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Drums & Music",
-+   "name": "Tabla Hit",
-+   "file": "drums-music/tabla-hit.mp3",
-+   "seconds": 0.8,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Robot 1",
-+   "file": "robots-glitch/robot-1.mp3",
-+   "seconds": 1.0,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Robot 2",
-+   "file": "robots-glitch/robot-2.mp3",
-+   "seconds": 1.1,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Robot 3",
-+   "file": "robots-glitch/robot-3.mp3",
-+   "seconds": 1.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Robot 4",
-+   "file": "robots-glitch/robot-4.mp3",
-+   "seconds": 2.0,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Robot 5",
-+   "file": "robots-glitch/robot-5.mp3",
-+   "seconds": 1.5,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Robot 6",
-+   "file": "robots-glitch/robot-6.mp3",
-+   "seconds": 2.5,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Robot 7",
-+   "file": "robots-glitch/robot-7.mp3",
-+   "seconds": 0.5,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Glitch Robot 1",
-+   "file": "robots-glitch/glitch-robot-1.mp3",
-+   "seconds": 1.1,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Glitch Robot 2",
-+   "file": "robots-glitch/glitch-robot-2.mp3",
-+   "seconds": 1.0,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Twang",
-+   "file": "robots-glitch/twang.mp3",
-+   "seconds": 0.7,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Ping",
-+   "file": "robots-glitch/ping.mp3",
-+   "seconds": 0.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Blip",
-+   "file": "robots-glitch/blip.mp3",
-+   "seconds": 0.2,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Pop",
-+   "file": "robots-glitch/pop.mp3",
-+   "seconds": 0.1,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Bong",
-+   "file": "robots-glitch/bong.mp3",
-+   "seconds": 0.4,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Electric Chime",
-+   "file": "robots-glitch/electric-chime.mp3",
-+   "seconds": 2.3,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Robots & Glitch",
-+   "name": "Lunar Landing",
-+   "file": "robots-glitch/lunar-landing.mp3",
-+   "seconds": 7.4,
-+   "credit": "Sonic Pi sample library (from Freesound.org)",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Click 1",
-+   "file": "interface/click-1.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Click 2",
-+   "file": "interface/click-2.mp3",
-+   "seconds": 0.1,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Confirm 1",
-+   "file": "interface/confirm-1.mp3",
-+   "seconds": 0.3,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Confirm 2",
-+   "file": "interface/confirm-2.mp3",
-+   "seconds": 0.6,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Error 1",
-+   "file": "interface/error-1.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Error 2",
-+   "file": "interface/error-2.mp3",
-+   "seconds": 0.1,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Glass 1",
-+   "file": "interface/glass-1.mp3",
-+   "seconds": 0.3,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Glass 2",
-+   "file": "interface/glass-2.mp3",
-+   "seconds": 0.8,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Grow",
-+   "file": "interface/grow.mp3",
-+   "seconds": 0.3,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Shrink",
-+   "file": "interface/shrink.mp3",
-+   "seconds": 0.3,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Open",
-+   "file": "interface/open.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Close",
-+   "file": "interface/close.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Pluck 1",
-+   "file": "interface/pluck-1.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Pluck 2",
-+   "file": "interface/pluck-2.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Question",
-+   "file": "interface/question.mp3",
-+   "seconds": 0.5,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Scratch",
-+   "file": "interface/scratch.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Select",
-+   "file": "interface/select.mp3",
-+   "seconds": 0.1,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Switch",
-+   "file": "interface/switch.mp3",
-+   "seconds": 0.7,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Tick",
-+   "file": "interface/tick.mp3",
-+   "seconds": 0.1,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Toggle",
-+   "file": "interface/toggle.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Drop",
-+   "file": "interface/drop.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Bong",
-+   "file": "interface/bong.mp3",
-+   "seconds": 0.2,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Glitch",
-+   "file": "interface/glitch.mp3",
-+   "seconds": 0.1,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Interface",
-+   "name": "Back",
-+   "file": "interface/back.mp3",
-+   "seconds": 0.1,
-+   "credit": "Kenney (kenney.nl), Interface Sounds",
-+   "license": "CC0"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Beep 1",
-+   "file": "game-blips/beep1.mp3",
-+   "seconds": 0.76,
-+   "credit": "User pan14 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/pan14/sounds/263128/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Beep 2",
-+   "file": "game-blips/beep2.mp3",
-+   "seconds": 0.34,
-+   "credit": "User pan14 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/pan14/sounds/263126/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Blip 1",
-+   "file": "game-blips/blip1.mp3",
-+   "seconds": 0.21,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/405546/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Blip 2",
-+   "file": "game-blips/blip2.mp3",
-+   "seconds": 0.31,
-+   "credit": "User Leszek_Szary on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Leszek_Szary/sounds/146727/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Blip 3",
-+   "file": "game-blips/blip3.mp3",
-+   "seconds": 0.37,
-+   "credit": "User pan14 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/pan14/sounds/263132/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Blip 4",
-+   "file": "game-blips/blip4.mp3",
-+   "seconds": 0.42,
-+   "credit": "User pan14 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/pan14/sounds/263124/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Blip 5",
-+   "file": "game-blips/blip5.mp3",
-+   "seconds": 0.31,
-+   "credit": "User pan14 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/pan14/sounds/263129/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Click 1",
-+   "file": "game-blips/click1.mp3",
-+   "seconds": 0.05,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/483600/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Fwipp",
-+   "file": "game-blips/fwipp.mp3",
-+   "seconds": 0.21,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/405547/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Game Bump 1",
-+   "file": "game-blips/gameBump1.mp3",
-+   "seconds": 0.24,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/483602/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Long Beep 1",
-+   "file": "game-blips/longBeep1.mp3",
-+   "seconds": 8.72,
-+   "credit": "User pan14 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/pan14/sounds/263130/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Long Beep 2",
-+   "file": "game-blips/longBeep2.mp3",
-+   "seconds": 7.08,
-+   "credit": "User pan14 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/pan14/sounds/263127/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Poof",
-+   "file": "game-blips/poof.mp3",
-+   "seconds": 0.96,
-+   "credit": "User: Planman on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Planman/sounds/208111/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Stone 1",
-+   "file": "game-blips/stone1.mp3",
-+   "seconds": 0.68,
-+   "credit": "User: Mediaman57 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Mediaman57/sounds/347149/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Stone 2",
-+   "file": "game-blips/stone2.mp3",
-+   "seconds": 3.11,
-+   "credit": "User: ertfelda on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/ertfelda/sounds/243699/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Thump",
-+   "file": "game-blips/thump.mp3",
-+   "seconds": 0.34,
-+   "credit": "User OtisJames on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/OtisJames/sounds/249613/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Thunk",
-+   "file": "game-blips/thunk.mp3",
-+   "seconds": 0.29,
-+   "credit": "User jameswrowles on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/jameswrowles/sounds/380640/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Woop 1",
-+   "file": "game-blips/woop1.mp3",
-+   "seconds": 0.26,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/483604/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Woop 2",
-+   "file": "game-blips/woop2.mp3",
-+   "seconds": 0.31,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/483603/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Woop 3",
-+   "file": "game-blips/woop3.mp3",
-+   "seconds": 0.24,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/405548/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Woosh",
-+   "file": "game-blips/woosh.mp3",
-+   "seconds": 0.94,
-+   "credit": "User freakinbehemoth on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/freakinbehemoth/sounds/243400/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Wrong 1",
-+   "file": "game-blips/wrong1.mp3",
-+   "seconds": 0.31,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/483598/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Wrong 2",
-+   "file": "game-blips/wrong2.mp3",
-+   "seconds": 1.28,
-+   "credit": "User pan14 on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/pan14/sounds/263123/"
-+  },
-+  {
-+   "category": "Game Blips",
-+   "name": "Zhoop",
-+   "file": "game-blips/zhoop.mp3",
-+   "seconds": 0.73,
-+   "credit": "User Raclure on Freesound.org",
-+   "license": "CC0",
-+   "link": "https://freesound.org/people/Raclure/sounds/483608/"
-+  }
-+ ]
-+}
-\ No newline at end of file
 diff --git a/src/Editor/Editor.jsx b/src/Editor/Editor.jsx
-index f4c1ad4..a7c660c 100644
+index f4c1ad4..08d8f34 100644
 --- a/src/Editor/Editor.jsx
 +++ b/src/Editor/Editor.jsx
 @@ -18,6 +18,9 @@
@@ -2340,7 +1087,15 @@ index f4c1ad4..a7c660c 100644
  
  import './_editor.scss';
  import './styles/default_theme.css';
-@@ -160,6 +163,13 @@ class Editor extends EditorCore {
+@@ -55,6 +58,7 @@ import OutlinerExpandButton from './Panels/OutlinerExpandButton/OutlinerExpandBu
+ import WickCodeEditor from './PopOuts/WickCodeEditor/WickCodeEditor';
+ 
+ import EditorWrapper from './EditorWrapper';
++import { openLayerModeMenu } from './Panels/Timeline/layerModeMenu';
+ 
+ const { version } = require('../../package.json');
+ 
+@@ -160,6 +164,13 @@ class Editor extends EditorCore {
         */
        window.warnBeforeSave = (args) => {this.openWarningModal(args)};
      }
@@ -2354,7 +1109,7 @@ index f4c1ad4..a7c660c 100644
  
      // Wick Project File Input
      this.openProjectFileFromClient = window.createFileInput({
-@@ -202,7 +212,7 @@ class Editor extends EditorCore {
+@@ -202,7 +213,7 @@ class Editor extends EditorCore {
    }
  
    UNSAFE_componentWillMount = () => {
@@ -2363,7 +1118,7 @@ index f4c1ad4..a7c660c 100644
      // Initialize "live" engine state
      this.project = new window.Wick.Project();
      this.attachErrorHandlers();
-@@ -264,6 +274,44 @@ class Editor extends EditorCore {
+@@ -264,6 +275,45 @@ class Editor extends EditorCore {
  
    componentDidMount = () => {
      console.log("Project Mounted");
@@ -2371,8 +1126,8 @@ index f4c1ad4..a7c660c 100644
 +    window.Wick.Clip.onEditLoop = (clip) => !!(this.getLoopInFrame(clip.parentFrame) && this.editSelectedLoop(clip));
 +    installCanvasGestures(this);
 +    installHoverLabels();
-+    // The select tool tells us how it moved things (for "Transform: selected frames").
-+    window.Wick.onSelectionTransformed = (m) => this._applyTransformToSelectedFrames(m);
++    // The select tool tells us how it moved things (for "Transform: onion skin range").
++    window.Wick.onSelectionTransformed = (m) => this._applyTransformToRange(m);
 +    loadSiteIcons(this);
 +    // Buttons drawn inside the timeline (guides toggle, push/overwrite) talk to the editor through these.
 +    window.Wick.GUIElement.editorHooks = {
@@ -2380,6 +1135,7 @@ index f4c1ad4..a7c660c 100644
 +      toggleGuides: () => this.toggleGuidesWhilePlaying(),
 +      getFrameMode: () => this.getFrameLengthMode(),
 +      setFrameMode: (mode) => this.setFrameLengthMode(mode),
++      openLayerMode: (layer) => openLayerModeMenu(layer, (mode) => this.setLayerMaskMode(layer, mode)),
 +    };
 +    // Dragging the play range handles on the timeline.
 +    window.Wick.GUIElement.onPlayRangeChange = (r) => {
@@ -2408,7 +1164,7 @@ index f4c1ad4..a7c660c 100644
      this.hidePreloader();
      this.onWindowResize();
      if(!this.tryToParseProjectURL()) {
-@@ -276,6 +324,7 @@ class Editor extends EditorCore {
+@@ -276,6 +326,7 @@ class Editor extends EditorCore {
    componentDidUpdate = (prevProps, prevState) => {
      if(this.state.previewPlaying && !prevState.previewPlaying) {
        this.project.view.canvas.focus();
@@ -2416,7 +1172,7 @@ index f4c1ad4..a7c660c 100644
        this.project.play({
          onError: (error) => {
            if (error) {
-@@ -290,10 +339,11 @@ class Editor extends EditorCore {
+@@ -290,10 +341,11 @@ class Editor extends EditorCore {
          },
          onAfterTick: () => {
            //this.project.view.render();
@@ -2429,12 +1185,17 @@ index f4c1ad4..a7c660c 100644
          },
        });
      }
-@@ -670,6 +720,16 @@ class Editor extends EditorCore {
+@@ -668,7 +720,20 @@ class Editor extends EditorCore {
+     // Save state to history if needed
+     if(!options.skipHistory) {
        this.project.history.pushState(window.Wick.History.StateType.ONLY_VISIBLE_OBJECTS, options.actionName);
++      // Frames changed off screen (Transform: onion skin range) go in this undo step too.
++      if (this._extraHistoryObjects) {
++        let stack = this.project.history._undoStack, top = stack[stack.length - 1];
++        this._extraHistoryObjects.forEach(o => { if (o.parentFrame && !top.objects.has(o.uuid)) { top.state.push(o.serialize()); top.objects.add(o.uuid); } });
++      }
      }
- 
-+    // Remember the frames picked in the timeline, for "Transform: selected frames"
-+    this._rememberTransformFrames();
++    this._extraHistoryObjects = null;
 +
 +    // Keep the purple "editing loop" band on the timeline up to date
 +    this.getLoopEdit();
@@ -2442,11 +1203,10 @@ index f4c1ad4..a7c660c 100644
 +    // Loops show the right drawing after undo, redo or a length change, not just when the playhead moves.
 +    let focusTimeline = this.project.focus.timeline;
 +    focusTimeline.activeFrames.forEach(f => f.clips.forEach(c => { if (c.isSynced) c.applySyncPosition(); }));
-+
+ 
      // Render engine
      this.project.view.render();
-     this.project.guiElement.draw();
-@@ -928,6 +988,12 @@ class Editor extends EditorCore {
+@@ -928,6 +993,12 @@ class Editor extends EditorCore {
      return (
        <DndProvider backend={HTML5Backend}>
        <EditorWrapper editor={this}>
@@ -2459,7 +1219,7 @@ index f4c1ad4..a7c660c 100644
          {/* Menu Bar */}
  
          <div id="menu-bar-container">
-@@ -1083,6 +1149,7 @@ class Editor extends EditorCore {
+@@ -1083,6 +1154,7 @@ class Editor extends EditorCore {
                            addTweenKeyframe={this.addTweenKeyframe}
                            onRef={ref => this.timelineComponent = ref}
                            dragSoundOntoTimeline={this.dragSoundOntoTimeline}
@@ -2467,7 +1227,7 @@ index f4c1ad4..a7c660c 100644
  
                            getToolSetting={this.getToolSetting}
                            setToolSetting={this.setToolSetting}
-@@ -1129,6 +1196,7 @@ class Editor extends EditorCore {
+@@ -1129,6 +1201,7 @@ class Editor extends EditorCore {
                            addTweenKeyframe={this.addTweenKeyframe}
                            onRef={ref => this.timelineComponent = ref}
                            dragSoundOntoTimeline={this.dragSoundOntoTimeline}
@@ -2476,7 +1236,7 @@ index f4c1ad4..a7c660c 100644
                        </DockedPanel>
                      </ReflexElement>
 diff --git a/src/Editor/EditorCore.jsx b/src/Editor/EditorCore.jsx
-index 0383385..3a84ff7 100644
+index 0383385..ed4519d 100644
 --- a/src/Editor/EditorCore.jsx
 +++ b/src/Editor/EditorCore.jsx
 @@ -17,12 +17,14 @@
@@ -2690,7 +1450,7 @@ index 0383385..3a84ff7 100644
      });
  
      if(error) {
-@@ -1707,6 +1880,751 @@ class EditorCore extends Component {
+@@ -1707,6 +1880,799 @@ class EditorCore extends Component {
      return this.project.hasFont(font);
    }
  
@@ -3184,43 +1944,91 @@ index 0383385..3a84ff7 100644
 +    this.projectDidChange({ actionName: 'Loop To End' });
 +  }
 +
-+  /* ---------- Select tool: transform this frame, or every selected frame ---------- */
++  /* ---------- Clipping and mask layers ---------- */
++
++  /** Set how a layer works with the layers around it: null, 'clip', 'mask' or 'masked'. */
++  setLayerMaskMode = (layer, mode) => {
++    let layers = layer.parentTimeline.layers;
++    let i = layers.indexOf(layer);
++    let below = layers[i + 1];
++    let name = (l) => '"' + (l.name || 'Layer') + '"';
++    if (mode === 'clip') {
++      if (!below) return this.toast('A clipping layer needs a layer under it to clip to. Move it above another layer first.', 'warning');
++      if (below.maskMode === 'mask') return this.toast('A layer can\'t clip to a mask layer. Put it above a drawing layer.', 'warning');
++    }
++    if (mode === 'mask') {
++      if (!below) return this.toast('A mask goes above the layers it shows. Move it above another layer first.', 'warning');
++    }
++    if (mode === 'masked') {
++      let ok = false;
++      for (let j = i - 1; j >= 0; j--) {
++        if (layers[j].maskMode === 'mask') { ok = true; break; }
++        if (layers[j].maskMode !== 'masked' && layers[j].maskMode !== 'clip') break;
++      }
++      if (!ok) return this.toast('Put a mask layer right above this one first (or above other masked layers).', 'warning');
++    }
++    let was = layer.maskMode;
++    layer.maskMode = mode;
++    if (mode === 'mask' && !below.maskMode) {
++      below.maskMode = 'masked';
++      this.toast(name(below) + ' now only shows through this mask. Set more layers under it to "Masked" to add them.', 'info');
++    }
++    if (was === 'mask' && mode !== 'mask') {
++      // Layers that were under this mask go back to normal.
++      for (let j = i + 1; j < layers.length; j++) {
++        if (layers[j].maskMode === 'masked') layers[j].maskMode = null;
++        else if (layers[j].maskMode !== 'clip') break;
++      }
++    }
++    this.projectDidChange({ actionName: 'Layer clipping/mask' });
++  }
++
++  /* ---------- Select tool: transform this frame, or every frame in the onion skin range ---------- */
 +
 +  getTransformScope = () => {
-+    try { return window.localStorage.getItem('transformScope') === 'frames' ? 'frames' : 'frame'; } catch (e) { return this._transformScope || 'frame'; }
++    try { return window.localStorage.getItem('transformScope') === 'onion' ? 'onion' : 'frame'; } catch (e) { return this._transformScope || 'frame'; }
 +  }
 +
 +  setTransformScope = (scope) => {
 +    try { window.localStorage.setItem('transformScope', scope); } catch (e) { this._transformScope = scope; }
-+    if (scope === 'frames' && !this.getTransformFrames().length) {
-+      this.toast('Now select the frames in the timeline (double-tap a frame and drag), then move the drawing on the canvas.', 'info');
++    if (scope === 'onion' && !this.project.onionSkinEnabled) {
++      // You need to see the range to know what will move, so turn onion skin on.
++      this.project.onionSkinEnabled = true;
++      this.projectDidChange({ actionName: 'Toggle Onion Skinning' });
++      return;
 +    }
 +    this.forceUpdate();
 +  }
 +
-+  /** The frames picked in the timeline most recently (2 or more). Stays remembered after you tap the canvas. */
-+  getTransformFrames = () => {
-+    let frames = (this._transformFrames || []).filter(f => f.parentLayer && f.project === this.project);
-+    this._transformFrames = frames;
-+    return frames;
++  /** Frames shown as onion skin on the given layers (or the active layer). */
++  getOnionRangeFrames = (layers) => {
++    if (!this.project.onionSkinEnabled) return [];
++    layers = layers && layers.length ? layers : [this.project.activeLayer];
++    let out = [];
++    layers.forEach(l => l.frames.forEach(f => { if (f.onionSkinned) out.push(f); }));
++    return out;
 +  }
 +
-+  /** Remember the timeline's frame selection (called after every change). */
-+  _rememberTransformFrames = () => {
-+    let frames = this.project.selection.getSelectedObjects('Frame');
-+    if (frames.length >= 2) this._transformFrames = frames.slice();
-+    else if (frames.length === 1) this._transformFrames = null;
-+  }
-+
-+  /** The select tool moved, scaled or turned something: do the same to everything in the other selected frames. */
-+  _applyTransformToSelectedFrames = (m) => {
-+    if (this.getTransformScope() !== 'frames') return;
-+    let frames = this.getTransformFrames();
-+    if (!frames.length) return;
++  /** The select tool moved, scaled or turned something: do the same to the onion skin frames on those layers. */
++  _applyTransformToRange = (m) => {
++    if (this.getTransformScope() !== 'onion') return;
++    let selected = this.project.selection.getSelectedObjects('Canvas');
++    let layers = [...new Set(selected.map(o => o.parentFrame && o.parentFrame.parentLayer).filter(Boolean))];
++    let onCanvas = new Set(selected.map(o => o.parentFrame));
++    let others = this.getOnionRangeFrames(layers).filter(f => !onCanvas.has(f));
++    if (!others.length) return;
 +    let paper = window.paper;
-+    let onCanvas = new Set(this.project.selection.getSelectedObjects('Canvas').map(o => o.parentFrame));
 +    let parts = m.decompose();
-+    frames.filter(f => !onCanvas.has(f)).forEach(f => {
++    let touched = [];
++    others.forEach(f => { touched.push(...f.paths, ...f.clips); });
++    // Undo only saves what's on screen, so add the other frames' "before" copies to the last undo step.
++    let stack = this.project.history._undoStack;
++    let last = stack[stack.length - 1];
++    if (last && last.state) {
++      touched.forEach(o => { if (!last.objects.has(o.uuid)) { last.state.push(o.serialize()); last.objects.add(o.uuid); } });
++    }
++    this._extraHistoryObjects = touched;
++    others.forEach(f => {
 +      f.paths.forEach(path => {
 +        if (!path.view.item) path.view.render();
 +        if (!path.view.item) return;
@@ -3461,10 +2269,10 @@ index d19a6c0..8aac91a 100644
                      createButtonFromSelection={props.editor.createButtonFromSelection}
 diff --git a/src/Editor/Gestures/canvasGestures.js b/src/Editor/Gestures/canvasGestures.js
 new file mode 100644
-index 0000000..c8a23ba
+index 0000000..e3c3a6c
 --- /dev/null
 +++ b/src/Editor/Gestures/canvasGestures.js
-@@ -0,0 +1,493 @@
+@@ -0,0 +1,541 @@
 +/*
 + * Touch gestures for the canvas (iPad):
 + *   - two fingers: pinch to zoom, drag to pan, twist to rotate (snaps back to straight near 0°)
@@ -3670,14 +2478,6 @@ index 0000000..c8a23ba
 +      width = tool.getSetting('strokeWidth');
 +      color = tool.getSetting('strokeColor').rgba;
 +    }
-+    cancelStroke();
-+    if (tool === p.tools.brush && tool.croquisDOMElement) {
-+      // The brush keeps drawing its smoothed stroke for a moment after it's told to stop. Hide that
-+      // stroke now and wipe it once it's done, so only the clean shape shows. (The brush turns its
-+      // layer back on by itself at the next stroke.)
-+      tool.croquisDOMElement.style.opacity = 0;
-+      [40, 200, 600].forEach(ms => setTimeout(() => { try { if (!tool.isInProgress()) tool.croquis.clearLayer(); } catch (err) {} }, ms));
-+    }
 +    let path;
 +    if (shape.type === 'line') {
 +      path = new paper.Path.Line({ from: shape.from, to: shape.to, insert: false });
@@ -3699,10 +2499,66 @@ index 0000000..c8a23ba
 +    path.strokeCap = 'round';
 +    path.strokeJoin = 'round';
 +    path.fillColor = null;
-+    tool.addPathToProject(path);
-+    tool.fireEvent({ eventName: 'canvasModified', actionName: 'snapToShape' });
 +    state = 'snapped'; // ignore the rest of this touch
 +    stroke = null;
++
++    // Save the hand-drawn stroke first, then swap it for the shape as a second step.
++    // That way one undo brings back the stroke as you drew it.
++    let startFrame = p.activeFrame;
++    let before = new Set(startFrame ? startFrame.paths.map(x => x.uuid) : []);
++    commitHandDrawn(tool, () => {
++      let pr = project();
++      let frame = (tool === pr.tools.brush && tool._currentDrawingFrame) || startFrame || pr.activeFrame;
++      if (!frame || !frame.parentLayer) {
++        tool.addPathToProject(path);
++        tool.fireEvent({ eventName: 'canvasModified', actionName: 'snapToShape' });
++        return;
++      }
++      frame.paths.filter(x => !before.has(x.uuid)).forEach(x => x.remove());
++      frame.addPath(new window.Wick.Path({ json: path.exportJSON({ asString: false }) }));
++      editor.projectDidChange({ actionName: 'snapToShape' });
++    });
++  }
++
++  /** Finish the stroke being drawn exactly as if the pen had lifted, then call done(). */
++  function commitHandDrawn (tool, done) {
++    let p = project();
++    try {
++      if (tool === p.tools.pencil) {
++        if (tool.path) {
++          tool.path.simplify();
++          tool.path.remove();
++          tool.addPathToProject(tool.path);
++          tool.path = null;
++          tool.fireEvent({ eventName: 'canvasModified', actionName: 'pencil' });
++        }
++        done();
++        return;
++      }
++      if (tool === p.tools.brush && tool.isInProgress()) {
++        // The brush turns its stroke into a shape a moment later; wait for that.
++        let finished = false;
++        let finish = () => {
++          if (finished) return;
++          finished = true;
++          delete tool.fireEvent;
++          done();
++        };
++        let fire = tool.fireEvent;
++        tool.fireEvent = function (ev) {
++          fire.apply(this, arguments);
++          if (ev && ev.actionName === 'brush') finish();
++        };
++        setTimeout(finish, 2000); // the brush gave up (too small, error): still place the shape
++        tool.finishStrokeEarly();
++        return;
++      }
++    } catch (err) {
++      console.warn(err);
++      delete tool.fireEvent;
++    }
++    cancelStroke();
++    done();
 +  }
 +
 +  /* ----- touch handlers (capture phase, before the drawing tools see anything) ----- */
@@ -7076,10 +5932,10 @@ index 19db41e..c63f0da 100644
              </Fragment>
          )
 diff --git a/src/Editor/Panels/Timeline/Timeline.jsx b/src/Editor/Panels/Timeline/Timeline.jsx
-index 719cfcd..41d2a84 100644
+index 719cfcd..9f17c7a 100644
 --- a/src/Editor/Panels/Timeline/Timeline.jsx
 +++ b/src/Editor/Panels/Timeline/Timeline.jsx
-@@ -23,10 +23,19 @@ import { DropTarget } from 'react-dnd';
+@@ -23,10 +23,20 @@ import { DropTarget } from 'react-dnd';
  import DragDropTypes from 'Editor/DragDropTypes.js';
  
  import './_timeline.scss';
@@ -7090,6 +5946,7 @@ index 719cfcd..41d2a84 100644
  import iconLock from 'resources/timeline-icons/locked.png';
  import iconUnlock from 'resources/timeline-icons/unlocked.png';
 +import iconGuide from 'resources/timeline-icons/guide-layer.svg';
++import iconLayerMode from 'resources/timeline-icons/layer-mode.svg';
 +import iconGuidesOn from 'resources/timeline-icons/guides-on.svg';
 +import iconGuidesOff from 'resources/timeline-icons/guides-off.svg';
 +import iconPushOn from 'resources/timeline-icons/mode-push-on.svg';
@@ -7099,7 +5956,7 @@ index 719cfcd..41d2a84 100644
  import iconHidden from 'resources/timeline-icons/hidden.png';
  import iconShown from 'resources/timeline-icons/shown.png';
  import iconCopyForward from 'resources/timeline-icons/copyForward.png';
-@@ -59,24 +68,32 @@ class Timeline extends Component {
+@@ -59,24 +69,33 @@ class Timeline extends Component {
      var project = this.props.project;
  
      if(project !== this.currentAttachedProject) {
@@ -7127,6 +5984,7 @@ index 719cfcd..41d2a84 100644
 +        'show_layer': iconHidden,
 +        'lock_layer': iconUnlock,
 +        'guide_layer': iconGuide,
++        'layer_mode': iconLayerMode,
 +        'guides_on': iconGuidesOn,
 +        'guides_off': iconGuidesOff,
 +        'mode_push_on': iconPushOn,
@@ -7150,7 +6008,7 @@ index 719cfcd..41d2a84 100644
  
        if(this.currentAttachedProject) {
          this.currentAttachedProject.guiElement.onProjectModified = () => {};
-@@ -102,6 +119,7 @@ class Timeline extends Component {
+@@ -102,6 +121,7 @@ class Timeline extends Component {
        <div id="animation-timeline-container" aria-label="Timeline">
          { isOver && <div className="drag-drop-overlay" /> }
          <div id="animation-timeline" ref={this.canvasContainer} />
@@ -7579,18 +6437,102 @@ index 0000000..6c450fa
 +  font-weight: bold;
 +  cursor: pointer;
 +}
+diff --git a/src/Editor/Panels/Timeline/layerModeMenu.js b/src/Editor/Panels/Timeline/layerModeMenu.js
+new file mode 100644
+index 0000000..12a569e
+--- /dev/null
++++ b/src/Editor/Panels/Timeline/layerModeMenu.js
+@@ -0,0 +1,77 @@
++// The small menu that opens from the clipping/mask button on a timeline layer.
++
++let lastPoint = { x: 200, y: 400 };
++let installed = false;
++let openMenu = null;
++
++const OPTIONS = [
++  { mode: null, title: 'Normal', note: 'No clipping or masking' },
++  { mode: 'clip', title: 'Clip to layer below', note: 'Only shows where the layer below has paint' },
++  { mode: 'mask', title: 'Mask', note: 'Its shapes are a window for the layers under it' },
++  { mode: 'masked', title: 'Masked', note: 'Only shows through the mask layer above' },
++];
++
++function install () {
++  if (installed) return;
++  installed = true;
++  window.addEventListener('pointerdown', (e) => { lastPoint = { x: e.clientX, y: e.clientY }; }, true);
++}
++
++export function closeLayerModeMenu () {
++  if (!openMenu) return;
++  openMenu.remove();
++  openMenu = null;
++}
++
++/** Open the menu for a layer. pick(mode) is called with the chosen mode. */
++export function openLayerModeMenu (layer, pick) {
++  install();
++  closeLayerModeMenu();
++  let menu = document.createElement('div');
++  menu.className = 'layer-mode-menu';
++  menu.setAttribute('role', 'menu');
++  let head = document.createElement('div');
++  head.className = 'layer-mode-head';
++  head.textContent = layer.name || 'Layer';
++  menu.appendChild(head);
++  OPTIONS.forEach(opt => {
++    let b = document.createElement('button');
++    b.className = 'layer-mode-item' + ((layer.maskMode || null) === opt.mode ? ' layer-mode-current' : '');
++    b.setAttribute('role', 'menuitemradio');
++    b.setAttribute('aria-checked', (layer.maskMode || null) === opt.mode ? 'true' : 'false');
++    let t = document.createElement('span');
++    t.className = 'layer-mode-title';
++    t.textContent = opt.title;
++    let n = document.createElement('span');
++    n.className = 'layer-mode-note';
++    n.textContent = opt.note;
++    b.appendChild(t);
++    b.appendChild(n);
++    b.addEventListener('click', (e) => {
++      e.stopPropagation();
++      closeLayerModeMenu();
++      pick(opt.mode);
++    });
++    menu.appendChild(b);
++  });
++  document.body.appendChild(menu);
++  // Open next to the button, kept on screen.
++  let r = menu.getBoundingClientRect();
++  let x = Math.min(lastPoint.x + 12, window.innerWidth - r.width - 8);
++  let y = Math.min(lastPoint.y - 20, window.innerHeight - r.height - 8);
++  menu.style.left = Math.max(8, x) + 'px';
++  menu.style.top = Math.max(8, y) + 'px';
++  openMenu = menu;
++  // Tapping anywhere else closes it.
++  setTimeout(() => {
++    let away = (e) => {
++      if (openMenu && !openMenu.contains(e.target)) {
++        closeLayerModeMenu();
++        window.removeEventListener('pointerdown', away, true);
++      } else if (!openMenu) {
++        window.removeEventListener('pointerdown', away, true);
++      }
++    };
++    window.addEventListener('pointerdown', away, true);
++  }, 0);
++}
 diff --git a/src/Editor/Panels/Toolbox/ToolSettings/ToolSettings.jsx b/src/Editor/Panels/Toolbox/ToolSettings/ToolSettings.jsx
-index 96051eb..1191317 100644
+index 96051eb..8e1bfa1 100644
 --- a/src/Editor/Panels/Toolbox/ToolSettings/ToolSettings.jsx
 +++ b/src/Editor/Panels/Toolbox/ToolSettings/ToolSettings.jsx
-@@ -61,8 +61,21 @@ class ToolSettings extends Component {
+@@ -61,8 +61,22 @@ class ToolSettings extends Component {
  
    // Selection contents and properties
    renderCursorSettings = () => {
 +    let ed = window.editor;
 +    if (!ed || !ed.getTransformScope) return <div className='settings-input-container'></div>;
 +    let scope = ed.getTransformScope();
-+    let n = ed.getTransformFrames().length;
++    let on = ed.project.onionSkinEnabled;
++    let n = ed.getOnionRangeFrames().length;
      return (
 -      <div className='settings-input-container'></div>
 +      <div className='settings-input-container'>
@@ -7598,19 +6540,19 @@ index 96051eb..1191317 100644
 +          <span className='transform-scope-label'>Transform</span>
 +          <button className={'transform-scope-btn' + (scope === 'frame' ? ' transform-scope-on' : '')} aria-pressed={scope === 'frame'}
 +            title='Moving, scaling and turning only changes the frame you see' onClick={() => ed.setTransformScope('frame')}>This frame</button>
-+          <button className={'transform-scope-btn' + (scope === 'frames' ? ' transform-scope-on' : '')} aria-pressed={scope === 'frames'}
-+            title='Moving, scaling and turning changes every frame selected in the timeline the same way'
-+            onClick={() => ed.setTransformScope('frames')}>Selected frames{n ? ' (' + n + ')' : ''}</button>
++          <button className={'transform-scope-btn' + (scope === 'onion' ? ' transform-scope-on' : '')} aria-pressed={scope === 'onion'}
++            title='Moving, scaling and turning also changes every frame in the onion skin range, the same way'
++            onClick={() => ed.setTransformScope('onion')}>Onion skin range{on ? (n ? ' (+' + n + ')' : '') : ' (onion skin off)'}</button>
 +        </div>
 +      </div>
      );
    }
  
 diff --git a/src/Editor/Panels/Toolbox/ToolSettings/_toolsettings.scss b/src/Editor/Panels/Toolbox/ToolSettings/_toolsettings.scss
-index d54f414..3522181 100644
+index d54f414..840b8c7 100644
 --- a/src/Editor/Panels/Toolbox/ToolSettings/_toolsettings.scss
 +++ b/src/Editor/Panels/Toolbox/ToolSettings/_toolsettings.scss
-@@ -24,3 +24,21 @@ $setting-height: 70px;
+@@ -24,3 +24,22 @@ $setting-height: 70px;
    align-items: center;
    margin: 1px;
  }
@@ -7632,6 +6574,7 @@ index d54f414..3522181 100644
 +  touch-action: manipulation;
 +}
 +.transform-scope-on { background: #1EE29A; color: #222; }
++.transform-scope-btn:focus { outline: none; }
 diff --git a/src/Editor/Util/ToolIcon/ToolIcon.jsx b/src/Editor/Util/ToolIcon/ToolIcon.jsx
 index 1ff89a2..28be8dc 100644
 --- a/src/Editor/Util/ToolIcon/ToolIcon.jsx
@@ -8300,10 +7243,10 @@ index 836a3cd..79943e5 100644
        }
  
 diff --git a/src/index.css b/src/index.css
-index 0315e0e..3a24ccc 100644
+index 0315e0e..4f0b2c7 100644
 --- a/src/index.css
 +++ b/src/index.css
-@@ -40,3 +40,29 @@ body {
+@@ -40,3 +40,63 @@ body {
    width: 100%;
    height: 100%;
  }
@@ -8333,6 +7276,40 @@ index 0315e0e..3a24ccc 100644
 +  pointer-events: none;
 +  white-space: nowrap;
 +}
++
++/* Clipping / mask menu for timeline layers */
++.layer-mode-menu {
++  position: fixed;
++  z-index: 3000;
++  width: 250px;
++  padding: 6px;
++  border-radius: 10px;
++  background: #2b2b2b;
++  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
++  color: #eee;
++  font-family: 'Nunito Sans', sans-serif;
++}
++.layer-mode-head { font-size: 12px; font-weight: bold; color: #aaa; padding: 2px 8px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.layer-mode-item {
++  display: flex;
++  flex-direction: column;
++  align-items: flex-start;
++  width: 100%;
++  padding: 7px 10px;
++  border: none;
++  border-radius: 7px;
++  background: transparent;
++  color: inherit;
++  text-align: left;
++  cursor: pointer;
++  touch-action: manipulation;
++}
++.layer-mode-item:hover { background: rgba(255, 255, 255, 0.08); }
++.layer-mode-item:focus { outline: none; }
++.layer-mode-current { background: rgba(30, 226, 154, 0.18); }
++.layer-mode-title { font-size: 14px; font-weight: bold; }
++.layer-mode-current .layer-mode-title::after { content: '  \2713'; color: #1EE29A; }
++.layer-mode-note { font-size: 12px; color: #bbb; }
 diff --git a/src/resources/timeline-icons/guide-layer.svg b/src/resources/timeline-icons/guide-layer.svg
 new file mode 100644
 index 0000000..ab6ae70
@@ -8366,6 +7343,13 @@ index 0000000..9b56450
 +  <circle cx="3.5" cy="19" r="2.4" fill="#0b3d2c"/>
 +  <path d="M17 5.5 L21.5 9.5 L16 11.5 Z" fill="#0b3d2c"/>
 +</svg>
+diff --git a/src/resources/timeline-icons/layer-mode.svg b/src/resources/timeline-icons/layer-mode.svg
+new file mode 100644
+index 0000000..0919c1f
+--- /dev/null
++++ b/src/resources/timeline-icons/layer-mode.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><rect x="2.5" y="2.5" width="13" height="13" rx="2" fill="#222"/><circle cx="14.5" cy="14.5" r="7" fill="none" stroke="#222" stroke-width="2.4"/><circle cx="14.5" cy="14.5" r="3" fill="#222"/></svg>
 diff --git a/src/resources/timeline-icons/mode-overwrite-off.svg b/src/resources/timeline-icons/mode-overwrite-off.svg
 new file mode 100644
 index 0000000..b4fedaf

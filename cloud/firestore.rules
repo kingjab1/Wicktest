@@ -83,9 +83,10 @@ service cloud.firestore {
         || (signedIn() && resource.data.owner == me() && request.resource.data.owner == me()
             && request.resource.data.classId == resource.data.classId
             && request.resource.data.teacher == resource.data.teacher)
-        // the teacher moving work to a student's new login after a PIN reset
+        // the teacher moving work to a student's new login after a PIN reset,
+        // or to the class's new code after they change it
         || (isTeacher() && resource.data.teacher == me() && request.resource.data.teacher == me()
-            && request.resource.data.classId == resource.data.classId);
+            && (request.resource.data.classId == resource.data.classId || ownsClass(request.resource.data.classId)));
       allow delete: if isAdmin() || (signedIn() && (resource.data.owner == me() || resource.data.teacher == me()));
 
       match /chunks/{chunk} {
