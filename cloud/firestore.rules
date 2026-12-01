@@ -102,6 +102,46 @@ service cloud.firestore {
       }
     }
 
+    // Live class sessions (Draw together, Watch screens, Pass the frame).
+    // The teacher starts one for a class; that class's students and the teacher can see and use it.
+    match /sessions/{id} {
+      function sess() { return dataAt(/databases/$(database)/documents/sessions/$(id)); }
+      function inSession(s) {
+        return isAdmin() || s.teacher == me() || (isStudent() && studentInfo().classId == s.classId);
+      }
+      function isHost(s) { return isTeacher() && s.teacher == me(); }
+
+      allow read: if signedIn() && (resource == null || inSession(resource.data));
+      allow create: if ownsClass(request.resource.data.classId) && request.resource.data.teacher == me();
+      allow update: if (isTeacher() && resource.data.teacher == me() && request.resource.data.teacher == me())
+        // students only pass the turn along
+        || (isStudent() && studentInfo().classId == resource.data.classId && resource.data.status == 'live'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['turnIndex', 'turnFrame']));
+      allow delete: if isAdmin() || (isTeacher() && resource.data.teacher == me());
+
+      // Who's here (one document each)
+      match /people/{uid} {
+        allow read: if signedIn() && inSession(sess());
+        allow create, update: if signedIn() && inSession(sess()) && sess().status == 'live'
+          && (me() == uid || isHost(sess())) && request.resource.data.owner == uid;
+        allow delete: if signedIn() && (me() == uid || isHost(sess()));
+      }
+      // Shared drawings: one document per frame, written only by whoever drew it
+      match /frames/{fid} {
+        allow read: if signedIn() && inSession(sess());
+        allow create, update: if signedIn() && inSession(sess()) && sess().status == 'live'
+          && request.resource.data.owner == me() && (resource == null || resource.data.owner == me());
+        allow delete: if signedIn() && (resource.data.owner == me() || isHost(sess()));
+      }
+      // Watch screens: a small picture of each student's canvas, seen by them and the teacher
+      match /screens/{uid} {
+        allow read: if signedIn() && (me() == uid || isHost(sess()) || isAdmin());
+        allow create, update: if signedIn() && me() == uid && inSession(sess()) && sess().status == 'live'
+          && request.resource.data.image.size() < 300000;
+        allow delete: if signedIn() && (me() == uid || isHost(sess()));
+      }
+    }
+
     // Each person's own recorded sounds (My Sounds), only for them.
     match /mySounds/{id} {
       allow read: if isAdmin() || (signedIn() && (resource == null || resource.data.owner == me()));

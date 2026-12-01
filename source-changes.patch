@@ -1108,7 +1108,7 @@ index 8a95456..ba6d485 100644
      <div id="wait-overlay">
        Please wait...
 diff --git a/src/Editor/Editor.jsx b/src/Editor/Editor.jsx
-index f4c1ad4..08d8f34 100644
+index f4c1ad4..5867477 100644
 --- a/src/Editor/Editor.jsx
 +++ b/src/Editor/Editor.jsx
 @@ -18,6 +18,9 @@
@@ -1121,15 +1121,16 @@ index f4c1ad4..08d8f34 100644
  
  import './_editor.scss';
  import './styles/default_theme.css';
-@@ -55,6 +58,7 @@ import OutlinerExpandButton from './Panels/OutlinerExpandButton/OutlinerExpandBu
+@@ -55,6 +58,8 @@ import OutlinerExpandButton from './Panels/OutlinerExpandButton/OutlinerExpandBu
  import WickCodeEditor from './PopOuts/WickCodeEditor/WickCodeEditor';
  
  import EditorWrapper from './EditorWrapper';
++import LiveBar from './Live/LiveBar';
 +import { openLayerModeMenu } from './Panels/Timeline/layerModeMenu';
  
  const { version } = require('../../package.json');
  
-@@ -160,6 +164,13 @@ class Editor extends EditorCore {
+@@ -160,6 +165,13 @@ class Editor extends EditorCore {
         */
        window.warnBeforeSave = (args) => {this.openWarningModal(args)};
      }
@@ -1143,7 +1144,7 @@ index f4c1ad4..08d8f34 100644
  
      // Wick Project File Input
      this.openProjectFileFromClient = window.createFileInput({
-@@ -202,7 +213,7 @@ class Editor extends EditorCore {
+@@ -202,7 +214,7 @@ class Editor extends EditorCore {
    }
  
    UNSAFE_componentWillMount = () => {
@@ -1152,7 +1153,7 @@ index f4c1ad4..08d8f34 100644
      // Initialize "live" engine state
      this.project = new window.Wick.Project();
      this.attachErrorHandlers();
-@@ -264,6 +275,45 @@ class Editor extends EditorCore {
+@@ -264,6 +276,49 @@ class Editor extends EditorCore {
  
    componentDidMount = () => {
      console.log("Project Mounted");
@@ -1184,21 +1185,25 @@ index f4c1ad4..08d8f34 100644
 +      return true;
 +    };
 +    // A closed loop can't be drawn on: the drawing would land outside the loop and break it.
-+    window.Wick.Project.drawBlocker = (project) => project === this.project && !!this.getLoopInFrame(project.activeFrame);
++    window.Wick.Project.drawBlocker = (project) => project === this.project &&
++      (!!this.getLoopInFrame(project.activeFrame) || !!(this.live && this.live.drawBlockReason()));
 +    window.addEventListener('pointerdown', (e) => {
 +      let p = this.project;
 +      if (!p || !p.activeTool || !p.activeTool.isDrawingTool || !e.target || e.target.tagName !== 'CANVAS') return;
 +      let c = p.view && p.view.canvasContainer;
-+      if (!c || !c.contains(e.target) || !this.getLoopInFrame(p.activeFrame)) return;
++      if (!c || !c.contains(e.target)) return;
++      let liveReason = this.live && this.live.drawBlockReason();
++      if (!liveReason && !this.getLoopInFrame(p.activeFrame)) return;
 +      let now = Date.now();
 +      if (now - (this._loopDrawHint || 0) < 4000) return;
 +      this._loopDrawHint = now;
++      if (liveReason) { this.toast(liveReason, 'info'); return; }
 +      this.toast('This is a loop. Tap Edit loop (or double-tap the drawing) to draw in it, or add a new layer to draw on top.', 'info');
 +    }, true);
      this.hidePreloader();
      this.onWindowResize();
      if(!this.tryToParseProjectURL()) {
-@@ -276,6 +326,7 @@ class Editor extends EditorCore {
+@@ -276,6 +331,7 @@ class Editor extends EditorCore {
    componentDidUpdate = (prevProps, prevState) => {
      if(this.state.previewPlaying && !prevState.previewPlaying) {
        this.project.view.canvas.focus();
@@ -1206,7 +1211,7 @@ index f4c1ad4..08d8f34 100644
        this.project.play({
          onError: (error) => {
            if (error) {
-@@ -290,10 +341,11 @@ class Editor extends EditorCore {
+@@ -290,10 +346,11 @@ class Editor extends EditorCore {
          },
          onAfterTick: () => {
            //this.project.view.render();
@@ -1219,7 +1224,7 @@ index f4c1ad4..08d8f34 100644
          },
        });
      }
-@@ -668,7 +720,20 @@ class Editor extends EditorCore {
+@@ -668,7 +725,24 @@ class Editor extends EditorCore {
      // Save state to history if needed
      if(!options.skipHistory) {
        this.project.history.pushState(window.Wick.History.StateType.ONLY_VISIBLE_OBJECTS, options.actionName);
@@ -1231,6 +1236,10 @@ index f4c1ad4..08d8f34 100644
      }
 +    this._extraHistoryObjects = null;
 +
++    // Live class sessions: share my drawings, and keep a watched screen up to date.
++    if (this.live) this.live.localChanged();
++    if (this.screenShare) this.screenShare.changed();
++
 +    // Keep the purple "editing loop" band on the timeline up to date
 +    this.getLoopEdit();
 +
@@ -1240,7 +1249,7 @@ index f4c1ad4..08d8f34 100644
  
      // Render engine
      this.project.view.render();
-@@ -928,6 +993,12 @@ class Editor extends EditorCore {
+@@ -928,6 +1002,13 @@ class Editor extends EditorCore {
      return (
        <DndProvider backend={HTML5Backend}>
        <EditorWrapper editor={this}>
@@ -1250,10 +1259,11 @@ index f4c1ad4..08d8f34 100644
 +            <button className='icon-drawing-save' onClick={this.saveIconDrawing}>Save icon</button>
 +            <button className='icon-drawing-cancel' onClick={() => this.finishIconDrawing()}>Cancel</button>
 +          </div>}
++        <LiveBar editor={this} />
          {/* Menu Bar */}
  
          <div id="menu-bar-container">
-@@ -1083,6 +1154,7 @@ class Editor extends EditorCore {
+@@ -1083,6 +1164,7 @@ class Editor extends EditorCore {
                            addTweenKeyframe={this.addTweenKeyframe}
                            onRef={ref => this.timelineComponent = ref}
                            dragSoundOntoTimeline={this.dragSoundOntoTimeline}
@@ -1261,7 +1271,7 @@ index f4c1ad4..08d8f34 100644
  
                            getToolSetting={this.getToolSetting}
                            setToolSetting={this.setToolSetting}
-@@ -1129,6 +1201,7 @@ class Editor extends EditorCore {
+@@ -1129,6 +1211,7 @@ class Editor extends EditorCore {
                            addTweenKeyframe={this.addTweenKeyframe}
                            onRef={ref => this.timelineComponent = ref}
                            dragSoundOntoTimeline={this.dragSoundOntoTimeline}
@@ -3056,6 +3066,911 @@ index 0000000..13583f5
 +    reader.readAsDataURL(file);
 +  });
 +}
+diff --git a/src/Editor/Live/LiveBar.jsx b/src/Editor/Live/LiveBar.jsx
+new file mode 100644
+index 0000000..557044d
+--- /dev/null
++++ b/src/Editor/Live/LiveBar.jsx
+@@ -0,0 +1,347 @@
++/*
++ * The strip at the top of the editor for live class sessions:
++ *   invitations to join, who's here, whose turn it is, and the teacher's controls.
++ * Also: sharing a student's screen in "Watch screens" mode, and the teacher's screens panel.
++ */
++
++import React, { Component } from 'react';
++import ReactDOM from 'react-dom';
++import cloud from 'cloud/cloud';
++import LiveSession from './LiveSession';
++
++import './_livebar.scss';
++
++const MODE_NAMES = { together: 'Draw together', watch: 'Watch screens', pass: 'Pass the frame' };
++const SHARE_EVERY_MS = 3000;
++
++/** Student side of "Watch screens": sends a small picture of their canvas while they work. */
++class ScreenShare {
++  constructor (editor, session, user) {
++    this.editor = editor;
++    this.session = session;
++    this.user = user;
++    this.last = 0;
++    this.timer = null;
++    this.stopped = false;
++  }
++
++  start () { this.changed(); }
++
++  changed () {
++    if (this.stopped) return;
++    let wait = Math.max(0, this.last + SHARE_EVERY_MS - Date.now());
++    if (this.timer) return;
++    this.timer = setTimeout(() => { this.timer = null; this.send(); }, wait + 400);
++  }
++
++  send () {
++    if (this.stopped) return;
++    let project = this.editor.project;
++    let src = project && project.view && project.view.canvas;
++    if (!src || !src.width) return;
++    // Just the stage (plus a little around it), the way the student sees it right now.
++    let pv = project.view.paper.view;
++    let ratio = src.width / (pv.viewSize.width || src.width);
++    let a = pv.projectToView(new window.paper.Point(0, 0));
++    let b = pv.projectToView(new window.paper.Point(project.width, project.height));
++    let pad = 24;
++    let sx = Math.max(0, (Math.min(a.x, b.x) - pad) * ratio), sy = Math.max(0, (Math.min(a.y, b.y) - pad) * ratio);
++    let sw = Math.min(src.width - sx, (Math.abs(b.x - a.x) + pad * 2) * ratio);
++    let sh = Math.min(src.height - sy, (Math.abs(b.y - a.y) + pad * 2) * ratio);
++    if (!(sw > 4 && sh > 4)) { sx = 0; sy = 0; sw = src.width; sh = src.height; }
++    let w = 480;
++    let h = Math.max(1, Math.round(w * sh / sw));
++    let c = document.createElement('canvas');
++    c.width = w;
++    c.height = h;
++    let ctx = c.getContext('2d');
++    ctx.fillStyle = '#404040';
++    ctx.fillRect(0, 0, w, h);
++    try { ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h); } catch (e) { return; }
++    this.last = Date.now();
++    cloud.sessionPut(this.session.id, 'screens', this.user.uid, {
++      owner: this.user.uid, label: this.user.label || 'Student',
++      image: c.toDataURL('image/jpeg', 0.6),
++      frame: project.focus.timeline.playheadPosition, title: project.name || '', at: Date.now(),
++    }).catch(e => console.warn('Share screen:', e));
++  }
++
++  stop () {
++    this.stopped = true;
++    clearTimeout(this.timer);
++    cloud.sessionDelete(this.session.id, 'screens', this.user.uid).catch(() => {});
++  }
++}
++
++/** Teacher: every student's screen in a grid. */
++class ScreensPanel extends Component {
++  state = { screens: {}, big: null, now: Date.now() };
++
++  componentDidMount () {
++    this.unsub = cloud.sessionWatch(this.props.session.id, 'screens', changes => {
++      let screens = Object.assign({}, this.state.screens);
++      changes.forEach(c => { if (c.type === 'removed') delete screens[c.id]; else screens[c.id] = c.data; });
++      this.setState({ screens });
++    });
++    this.tick = setInterval(() => this.setState({ now: Date.now() }), 5000);
++  }
++
++  componentWillUnmount () {
++    if (this.unsub) this.unsub();
++    clearInterval(this.tick);
++  }
++
++  ago (t) {
++    let s = Math.max(0, Math.round((this.state.now - t) / 1000));
++    if (s < 10) return 'now';
++    if (s < 60) return s + 's ago';
++    return Math.round(s / 60) + ' min ago';
++  }
++
++  render () {
++    let list = Object.values(this.state.screens).sort((a, b) => String(a.label).localeCompare(String(b.label)));
++    let big = this.state.big && this.state.screens[this.state.big];
++    return ReactDOM.createPortal(
++      <div className='live-screens' role='dialog' aria-label='Student screens'>
++        <div className='live-screens-head'>
++          <span className='live-screens-title'>Student screens</span>
++          <span className='live-screens-count'>{list.length ? list.length + ' sharing' : 'Waiting for students...'}</span>
++          <button className='live-btn' onClick={this.props.onClose}>Close</button>
++        </div>
++        {big
++          ? <div className='live-screen-big' onClick={() => this.setState({ big: null })}>
++              <img src={big.image} alt={big.label + "'s screen"} />
++              <div className='live-screen-cap'>{big.label} · frame {big.frame} · {this.ago(big.at)} · tap to go back</div>
++            </div>
++          : <div className='live-screens-grid'>
++              {list.length === 0 && <div className='live-screens-empty'>Students share their screen as soon as they're signed in to My Work. Ask them to sign in.</div>}
++              {list.map(sc =>
++                <button key={sc.owner} className='live-screen' onClick={() => this.setState({ big: sc.owner })}>
++                  <img src={sc.image} alt={sc.label + "'s screen"} />
++                  <span className='live-screen-cap'><b>{sc.label}</b> · frame {sc.frame} · {this.ago(sc.at)}</span>
++                </button>)}
++            </div>}
++      </div>,
++      document.body
++    );
++  }
++}
++
++export default class LiveBar extends Component {
++  state = { user: null, sessions: [], dismissed: {}, joinedId: null, sharingId: null, showScreens: false, tick: 0, busy: false, peopleOpen: false };
++
++  componentDidMount () {
++    this.unsubUser = cloud.onUserChange(user => this.userChanged(user));
++    this.onStart = (e) => { this.autoJoin = e.detail; };
++    window.addEventListener('keyflame-live-start', this.onStart);
++  }
++
++  componentWillUnmount () {
++    if (this.unsubUser) this.unsubUser();
++    if (this.unsubSessions) this.unsubSessions();
++    window.removeEventListener('keyflame-live-start', this.onStart);
++    this.leave(true);
++    this.stopSharing();
++  }
++
++  userChanged (user) {
++    if (this.unsubSessions) { this.unsubSessions(); this.unsubSessions = null; }
++    if (!user) {
++      this.leave(true);
++      this.stopSharing();
++      this.setState({ user: null, sessions: [] });
++      return;
++    }
++    this.setState({ user: user });
++    if (user.role === 'teacher' || user.role === 'student') {
++      this.unsubSessions = cloud.watchLiveSessions(list => this.sessionsChanged(list));
++    }
++  }
++
++  sessionsChanged (list) {
++    this.setState({ sessions: list });
++    let user = this.state.user;
++    // The session I'm in has ended
++    if (this.live && !list.find(s => s.id === this.live.id)) this.sessionEnded();
++    if (this.share && !list.find(s => s.id === this.share.session.id)) this.stopSharing();
++    // Watch screens: students share automatically (with a sign showing it)
++    let watch = list.find(s => s.mode === 'watch');
++    if (user && user.role === 'student' && watch && !this.share) this.startSharing(watch);
++    // A teacher who just started a session joins it straight away
++    if (this.autoJoin) {
++      let s = list.find(x => x.id === this.autoJoin);
++      if (s) {
++        this.autoJoin = null;
++        if (s.mode === 'watch') this.setState({ showScreens: true });
++        else this.join(s);
++      }
++    }
++  }
++
++  /* ----- draw together / pass the frame ----- */
++
++  join (session) {
++    let editor = this.props.editor;
++    if (this.live) this.leave(true);
++    this.live = new LiveSession(editor, session, this.state.user, (what) => {
++      if (what === 'ended') this.sessionEnded();
++      else this.setState({ tick: this.state.tick + 1 });
++    });
++    editor.live = this.live;
++    this.live.join();
++    this.setState({ joinedId: session.id });
++    editor.toast(session.mode === 'pass'
++      ? 'Joined Pass the frame. Everyone takes turns drawing the next frame.'
++      : 'Joined Draw together. You draw on your own layer, and you\'ll see everyone else\'s drawings appear.', 'success');
++  }
++
++  leave (quiet) {
++    if (!this.live) return;
++    this.live.leave();
++    if (this.props.editor && this.props.editor.live === this.live) this.props.editor.live = null;
++    this.live = null;
++    if (!quiet) this.props.editor.toast('You left the session. Your copy is still open. Save it in My Work to keep it.', 'info');
++    this.setState({ joinedId: null, peopleOpen: false });
++  }
++
++  sessionEnded () {
++    if (!this.live) return;
++    this.leave(true);
++    this.props.editor.toast('The live session ended. Your copy is still open. Save it in My Work to keep it.', 'info');
++  }
++
++  /* ----- watch screens ----- */
++
++  startSharing (session) {
++    this.share = new ScreenShare(this.props.editor, session, this.state.user);
++    this.props.editor.screenShare = this.share;
++    this.share.start();
++    this.setState({ sharingId: session.id });
++  }
++
++  stopSharing () {
++    if (!this.share) return;
++    this.share.stop();
++    if (this.props.editor && this.props.editor.screenShare === this.share) this.props.editor.screenShare = null;
++    this.share = null;
++    this.setState({ sharingId: null });
++  }
++
++  /* ----- teacher ----- */
++
++  end (session) {
++    this.setState({ busy: true });
++    cloud.endSession(session.id)
++      .then(() => this.props.editor.toast(MODE_NAMES[session.mode] + ' ended.', 'success'))
++      .catch(e => this.props.editor.toast(cloud.message(e), 'error'))
++      .then(() => this.setState({ busy: false }));
++  }
++
++  giveCopy = (session) => {
++    let editor = this.props.editor;
++    this.setState({ busy: true });
++    Promise.all([cloud.listClasses(), editor.getProjectForCloud()]).then(async ([classes, p]) => {
++      let cls = (classes || []).find(c => c.id === session.classId);
++      let students = (cls && cls.students) || [];
++      for (let st of students) {
++        await cloud.giveProject({ student: st, classId: session.classId, title: p.title || MODE_NAMES[session.mode], thumb: p.thumb, blob: p.blob });
++      }
++      editor.toast('Gave all ' + students.length + ' students a copy. It\'s in their My Work.', 'success');
++    }).catch(e => editor.toast(cloud.message(e), 'error')).then(() => this.setState({ busy: false }));
++  }
++
++  /* ----- drawing ----- */
++
++  renderJoined () {
++    let live = this.live;
++    let s = live.session;
++    let teacher = live.isTeacher;
++    let people = live.peopleList();
++    let bits = [];
++    if (s.mode === 'pass') {
++      let h = live.holder();
++      if (live.isMyTurn()) {
++        bits.push(<span key='t' className='live-turn live-turn-mine'>Your turn: draw frame {s.turnFrame}</span>);
++        bits.push(<button key='p' className='live-btn live-btn-go' onClick={() => live.passTurn()}>Pass it on</button>);
++      } else {
++        bits.push(<span key='t' className='live-turn'>{h ? h.label + ' is drawing frame ' + s.turnFrame : 'Waiting for players...'}</span>);
++        if (teacher && h) bits.push(<button key='s' className='live-btn' onClick={() => live.passTurn()}>Skip turn</button>);
++      }
++    }
++    return (
++      <div className='live-bar live-bar-joined'>
++        <span className='live-dot' />
++        <span className='live-mode'>{MODE_NAMES[s.mode]}</span>
++        <button className='live-people' onClick={() => this.setState({ peopleOpen: !this.state.peopleOpen })}>
++          {people.length} {people.length === 1 ? 'person' : 'people'}
++        </button>
++        {bits}
++        {teacher
++          ? <>
++              <button className='live-btn' disabled={this.state.busy} onClick={() => this.giveCopy(s)}>Give everyone a copy</button>
++              <button className='live-btn live-btn-end' disabled={this.state.busy} onClick={() => this.end(s)}>End session</button>
++            </>
++          : <button className='live-btn' onClick={() => this.leave()}>Leave</button>}
++        {this.state.peopleOpen &&
++          <div className='live-people-list'>
++            {people.map(p =>
++              <div key={p.uid} className='live-person'>
++                <span>{p.label}{p.teacher ? ' (teacher)' : ''}{p.uid === this.state.user.uid ? ' (you)' : ''}</span>
++                {teacher && s.mode === 'together' && p.uid !== this.state.user.uid &&
++                  <>
++                    <button className='live-small' onClick={() => live.setHidden(p.uid, !p.hidden)}>{p.hidden ? 'Show' : 'Hide'}</button>
++                    <button className='live-small' onClick={() => live.clearPerson(p.uid)}>Clear</button>
++                  </>}
++              </div>)}
++          </div>}
++      </div>
++    );
++  }
++
++  render () {
++    let { user, sessions, dismissed, showScreens } = this.state;
++    if (!user) return null;
++    let bars = [];
++
++    if (this.live) bars.push(<React.Fragment key='joined'>{this.renderJoined()}</React.Fragment>);
++
++    sessions.forEach(s => {
++      if (this.live && this.live.id === s.id) return;
++      if (user.role === 'teacher') {
++        bars.push(
++          <div key={s.id} className='live-bar'>
++            <span className='live-dot' />
++            <span className='live-mode'>{MODE_NAMES[s.mode]} is on</span>
++            {s.mode === 'watch'
++              ? <button className='live-btn live-btn-go' onClick={() => this.setState({ showScreens: true })}>See screens</button>
++              : <button className='live-btn live-btn-go' onClick={() => this.join(s)}>Rejoin</button>}
++            <button className='live-btn live-btn-end' disabled={this.state.busy} onClick={() => this.end(s)}>End session</button>
++          </div>);
++      } else if (s.mode === 'watch') {
++        bars.push(
++          <div key={s.id} className='live-bar live-bar-watch'>
++            <span className='live-dot' />
++            <span className='live-mode'>Your teacher can see your screen</span>
++          </div>);
++      } else if (!dismissed[s.id]) {
++        bars.push(
++          <div key={s.id} className='live-bar live-bar-invite'>
++            <span className='live-dot' />
++            <span className='live-mode'>Your teacher started {MODE_NAMES[s.mode]}!</span>
++            <button className='live-btn live-btn-go' onClick={() => this.join(s)}>Join</button>
++            <button className='live-btn' onClick={() => this.setState({ dismissed: Object.assign({}, dismissed, { [s.id]: true }) })}>Not now</button>
++            <span className='live-note'>Joining closes the animation you have open. Save it first if you want to keep it.</span>
++          </div>);
++      }
++    });
++
++    let watch = sessions.find(s => s.mode === 'watch');
++    return (
++      <>
++        {bars.length > 0 && <div className='live-bars'>{bars}</div>}
++        {showScreens && watch && user.role === 'teacher' &&
++          <ScreensPanel session={watch} onClose={() => this.setState({ showScreens: false })} />}
++      </>
++    );
++  }
++}
+diff --git a/src/Editor/Live/LiveSession.js b/src/Editor/Live/LiveSession.js
+new file mode 100644
+index 0000000..84cf07e
+--- /dev/null
++++ b/src/Editor/Live/LiveSession.js
+@@ -0,0 +1,439 @@
++/*
++ * Live class sessions that share one animation between everyone in the class:
++ *   - 'together': everyone draws at the same time, each on their own layer.
++ *   - 'pass':     one shared "Relay" layer; students take turns drawing the next frame.
++ *
++ * What's shared is drawings (brush, pencil, shapes, fill, text). Each frame is one small online
++ * document, rewritten when its owner finishes a stroke. Only the owner of a frame writes it, so
++ * nobody's work can clash with anyone else's.
++ */
++
++import cloud from 'cloud/cloud';
++
++const MAX_FRAME_CHARS = 900000;   // Firestore keeps each document under 1 MB
++
++function hash (str) {
++  let h = 5381;
++  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
++  return str.length + ':' + h;
++}
++
++export default class LiveSession {
++  constructor (editor, session, user, onChange) {
++    this.editor = editor;
++    this.session = session;
++    this.id = session.id;
++    this.mode = session.mode;
++    this.user = user;
++    this.onChange = onChange || (() => {});
++    this.people = {};          // uid -> {label, teacher, joinedAt, hidden}
++    this.remote = {};          // frame doc id -> data, for frames other people own
++    this.restore = {};         // my own frames from before I rejoined, to put back once
++    this.sent = {};            // frame doc id -> signature of what I last sent
++    this.myRelayStarts = new Set();
++    this.layerUuids = {};      // 'relay' or a person's uid -> local layer uuid
++    this.unsubs = [];
++    this.applying = false;
++    this.ended = false;
++  }
++
++  get isTeacher () { return this.user.role === 'teacher'; }
++  get project () { return this.editor.project; }
++  get timeline () { return this.project.root.timeline; }
++
++  /* ---------- joining and leaving ---------- */
++
++  join () {
++    let Wick = window.Wick;
++    let s = this.session;
++    let project = new Wick.Project({
++      name: this.mode === 'pass' ? 'Pass the frame' : 'Drawing together',
++      width: s.width, height: s.height, framerate: s.framerate,
++      backgroundColor: new Wick.Color(s.background || '#ffffff'),
++    });
++    this.editor.setupNewProject(project);
++    let layer = this.timeline.layers[0];
++    if (this.mode === 'pass') {
++      layer.name = 'Relay';
++      this.layerUuids.relay = layer.uuid;
++      project.onionSkinEnabled = true;
++      project.onionSkinSeekBackwards = 1;
++      project.onionSkinSeekForwards = 0;
++    } else {
++      layer.name = this.user.label || 'Me';
++      this.layerUuids[this.user.uid] = layer.uuid;
++    }
++    // Undo starts from here (not from the blank project before the layer got its name).
++    project.history.reset();
++    this.editor.projectDidChange({ actionName: 'Join live session' });
++
++    cloud.sessionPut(this.id, 'people', this.user.uid, {
++      owner: this.user.uid, label: this.user.label || (this.isTeacher ? 'Teacher' : 'Student'),
++      teacher: this.isTeacher, joinedAt: Date.now(),
++    }).catch(e => this.fail(e));
++
++    this.unsubs.push(cloud.watchSession(this.id, sess => this.sessionChanged(sess)));
++    this.unsubs.push(cloud.sessionWatch(this.id, 'people', changes => this.peopleChanged(changes)));
++    this.unsubs.push(cloud.sessionWatch(this.id, 'frames', changes => this.framesChanged(changes)));
++  }
++
++  leave () {
++    this.ended = true;
++    clearTimeout(this._diffTimer);
++    this.unsubs.forEach(u => { try { u(); } catch (e) { /* fine */ } });
++    this.unsubs = [];
++    if (!this.isTeacher) cloud.sessionDelete(this.id, 'people', this.user.uid).catch(() => {});
++    // Leave the shared layers unlocked so the copy left open is fully editable.
++    this.timeline.layers.forEach(l => { l.locked = false; });
++    this.editor.projectDidChange({ actionName: 'Leave live session', skipHistory: true });
++  }
++
++  fail (e) {
++    console.error('Live session:', e);
++    if (this._failed) return;
++    this._failed = true;
++    this.editor.toast(cloud.message(e), 'error');
++  }
++
++  /* ---------- who's here, and whose turn it is ---------- */
++
++  peopleChanged (changes) {
++    changes.forEach(c => {
++      if (c.type === 'removed') delete this.people[c.id];
++      else this.people[c.id] = c.data;
++    });
++    if (this.mode === 'together') this.applyRemote();
++    this.sessionChanged(this.session);
++  }
++
++  /** Students in the order they joined. (The teacher runs the session and doesn't take turns.) */
++  turnOrder () {
++    return Object.keys(this.people).map(uid => Object.assign({ uid: uid }, this.people[uid]))
++      .filter(p => !p.teacher)
++      .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
++  }
++
++  holder () {
++    let order = this.turnOrder();
++    if (!order.length) return null;
++    return order[(this.session.turnIndex || 0) % order.length];
++  }
++
++  isMyTurn () {
++    let h = this.holder();
++    return !!h && h.uid === this.user.uid;
++  }
++
++  sessionChanged (sess) {
++    if (!sess) return;
++    this.session = sess;
++    if (sess.status !== 'live') { this.onChange('ended'); return; }
++    if (this.mode === 'pass') {
++      this.dropEmptyTurns();
++      if (this.isMyTurn() && !this.myRelayStarts.has(sess.turnFrame)) this.startMyTurn(sess.turnFrame);
++    }
++    this.onChange('session');
++  }
++
++  startMyTurn (frameNumber) {
++    let Wick = window.Wick;
++    this.myRelayStarts.add(frameNumber);
++    let layer = this.relayLayer();
++    let tl = this.timeline;
++    if (!layer.frames.find(f => f.inPosition ? f.inPosition(frameNumber) : (f.start <= frameNumber && f.end >= frameNumber))) {
++      tl.deferFrameGapResolve();
++      layer.addFrame(new Wick.Frame({ start: frameNumber, end: frameNumber }));
++      tl._waitToFillFrameGaps = false;
++    }
++    tl.activeLayerIndex = tl.layers.indexOf(layer);
++    tl.playheadPosition = frameNumber;
++    this.applying = true;
++    this.editor.projectDidChange({ actionName: 'Your turn', skipHistory: true });
++    this.applying = false;
++    this.sendMine();   // everyone sees whose frame this is
++    this.editor.toast('Your turn! Draw frame ' + frameNumber + ', then tap "Pass it on".', 'success');
++  }
++
++  /** Has anyone drawn on this relay frame yet? */
++  relayFrameHasDrawing (n) {
++    let doc = Object.values(this.remote).find(d => d.layer === 'relay' && d.start === n);
++    if (doc && doc.paths && doc.paths.length) return true;
++    let frame = this.relayLayer().frames.find(f => f.start === n);
++    return !!(frame && frame.paths.length && this.myRelayStarts.has(n));
++  }
++
++  /** Hand the turn to the next student. If nothing was drawn (a skipped turn), they get the same frame. */
++  passTurn () {
++    if (!this.isMyTurn() && !this.isTeacher) return;
++    this.sendMine();
++    let s = this.session;
++    let n = s.turnFrame || 1;
++    cloud.updateSession(this.id, { turnIndex: (s.turnIndex || 0) + 1, turnFrame: this.relayFrameHasDrawing(n) ? n + 1 : n })
++      .catch(e => this.fail(e));
++  }
++
++  /** My turn ended without a drawing: give the empty frame back so the next student can use it. */
++  dropEmptyTurns () {
++    let layer = this.relayLayer();
++    let dropped = false;
++    Array.from(this.myRelayStarts).forEach(n => {
++      if (this.isMyTurn() && n === this.session.turnFrame) return;
++      let frame = layer.frames.find(f => f.start === n);
++      if (frame && frame.paths.length) return;
++      if (frame) frame.remove();
++      this.myRelayStarts.delete(n);
++      dropped = true;
++    });
++    if (dropped) {
++      this.sendMine();
++      this.applying = true;
++      try { this.editor.projectDidChange({ actionName: 'Turn passed', skipHistory: true }); } finally { this.applying = false; }
++    }
++  }
++
++  /** Called by the editor before any drawing tool draws. Returns a message when drawing isn't allowed. */
++  drawBlockReason () {
++    if (this.mode !== 'pass') return null;
++    let s = this.session;
++    let layer = this.project.activeLayer;
++    if (this.layerUuids.relay && layer.uuid !== this.layerUuids.relay) return null; // their own extra layers are fine
++    if (!this.isMyTurn()) {
++      let h = this.holder();
++      return h ? "It's " + h.label + "'s turn. Your turn is coming!" : 'Waiting for players...';
++    }
++    if (this.timeline.playheadPosition !== s.turnFrame) return 'Your turn is frame ' + s.turnFrame + '. Move the playhead there to draw.';
++    return null;
++  }
++
++  /* ---------- sending my drawings ---------- */
++
++  /** The editor changed something: send my frames soon, and keep everyone else's frames correct (after undo, say). */
++  localChanged () {
++    if (this.applying || this.ended) return;
++    clearTimeout(this._diffTimer);
++    this._diffTimer = setTimeout(() => {
++      this.sendMine();
++      this.applyRemote();
++    }, 200);
++  }
++
++  myFrames () {
++    if (this.mode === 'pass') {
++      let layer = this.relayLayer();
++      return layer.frames.filter(f => this.myRelayStarts.has(f.start)).map(f => ({ key: 'relay', frame: f }));
++    }
++    let layer = this.layerFor(this.user.uid);
++    return layer ? layer.frames.map(f => ({ key: this.user.uid, frame: f })) : [];
++  }
++
++  sendMine () {
++    if (this.ended) return;
++    let now = {};
++    this.myFrames().forEach(({ key, frame }) => {
++      let paths = frame.paths.map(p => JSON.stringify(p.json));
++      let sig = hash(JSON.stringify([frame.start, frame.end, paths]));
++      let docId = key + '_' + frame.start;
++      now[docId] = true;
++      frame._liveSig = sig;
++      if (this.sent[docId] === sig) return;
++      let size = paths.reduce((n, p) => n + p.length, 0);
++      if (size > MAX_FRAME_CHARS) {
++        if (!this._warnedBig) this.editor.toast('Frame ' + frame.start + ' has too much drawing to share live. Try a new frame.', 'warning');
++        this._warnedBig = true;
++        return;
++      }
++      this.sent[docId] = sig;
++      cloud.sessionPut(this.id, 'frames', docId, {
++        owner: this.user.uid, layer: key, start: frame.start, end: frame.end, paths: paths, sig: sig, at: Date.now(),
++      }).catch(e => { delete this.sent[docId]; this.fail(e); });
++    });
++    Object.keys(this.sent).forEach(docId => {
++      if (now[docId]) return;
++      delete this.sent[docId];
++      cloud.sessionDelete(this.id, 'frames', docId).catch(e => this.fail(e));
++    });
++  }
++
++  /* ---------- showing everyone else's drawings ---------- */
++
++  framesChanged (changes) {
++    changes.forEach(c => {
++      let d = c.data || {};
++      if (d.owner === this.user.uid) {
++        if (c.type === 'removed') {
++          // Still in "sent" means I didn't delete it myself: the teacher cleared it.
++          if (this.sent[c.id]) { delete this.sent[c.id]; this.clearMine(d); }
++          return;
++        }
++        // My own frames coming back after rejoining: put them back once if this copy doesn't have them.
++        if (d.layer === 'relay') this.myRelayStarts.add(d.start);
++        if (!this.sent[c.id]) { this.sent[c.id] = d.sig; this.restore[c.id] = d; }
++        return;
++      }
++      if (c.type === 'removed') delete this.remote[c.id];
++      else this.remote[c.id] = d;
++    });
++    this.applyRemote();
++  }
++
++  /** The teacher cleared one of my frames. */
++  clearMine (d) {
++    let layer = d.layer === 'relay' ? this.relayLayer() : this.layerFor(this.user.uid);
++    let frame = layer && layer.frames.find(f => f.start === d.start);
++    if (!frame) return;
++    frame.paths.slice().forEach(p => p.remove());
++    frame._liveSig = null;
++    this.applying = true;
++    try { this.editor.projectDidChange({ actionName: 'Cleared by teacher', skipHistory: true }); } finally { this.applying = false; }
++    this.editor.toast('Your teacher cleared your drawing on frame ' + d.start + '.', 'info');
++  }
++
++  layerFor (key) {
++    let uuid = this.layerUuids[key];
++    return uuid ? this.timeline.layers.find(l => l.uuid === uuid) : null;
++  }
++
++  relayLayer () {
++    let layer = this.layerFor('relay');
++    if (!layer) {
++      layer = new window.Wick.Layer({ name: 'Relay' });
++      this.timeline.addLayer(layer);
++      this.layerUuids.relay = layer.uuid;
++    }
++    return layer;
++  }
++
++  /** Someone's layer (made if needed), named after them. */
++  personLayer (uid) {
++    let layer = this.layerFor(uid);
++    let person = this.people[uid];
++    if (!layer) {
++      layer = new window.Wick.Layer({ name: (person && person.label) || 'Classmate' });
++      this.timeline.addLayer(layer);
++      this.layerUuids[uid] = layer.uuid;
++    }
++    return layer;
++  }
++
++  applyRemote () {
++    if (this.applying || this.ended) return;
++    let Wick = window.Wick;
++    let tl = this.timeline;
++    let changed = false;
++    tl.deferFrameGapResolve();
++
++    if (this.mode === 'together') {
++      // A layer for everyone who has joined or drawn
++      Object.keys(this.people).forEach(uid => { if (uid !== this.user.uid && !this.layerFor(uid)) { this.personLayer(uid); changed = true; } });
++    }
++
++    // My own frames from before I rejoined
++    Object.keys(this.restore).forEach(docId => {
++      let d = this.restore[docId];
++      delete this.restore[docId];
++      let layer = d.layer === 'relay' ? this.relayLayer() : this.layerFor(this.user.uid);
++      if (!layer || layer.frames.find(f => f.start === d.start)) return;
++      let frame = new Wick.Frame({ start: d.start, end: d.end });
++      layer.addFrame(frame);
++      (d.paths || []).forEach(json => { try { frame.addPath(new Wick.Path({ json: JSON.parse(json) })); } catch (e) { /* skip */ } });
++      frame._liveSig = d.sig;
++      changed = true;
++    });
++
++    let wanted = {};   // layer uuid -> {start: doc}
++    Object.keys(this.remote).forEach(docId => {
++      let d = this.remote[docId];
++      let layer = d.layer === 'relay' ? this.relayLayer() : (d.owner === this.user.uid ? this.layerFor(this.user.uid) : this.personLayer(d.owner));
++      if (!layer) return;
++      (wanted[layer.uuid] = wanted[layer.uuid] || {})[d.start] = d;
++    });
++
++    tl.layers.forEach(layer => {
++      let isRelay = layer.uuid === this.layerUuids.relay;
++      let ownerUid = Object.keys(this.layerUuids).find(k => this.layerUuids[k] === layer.uuid);
++      if (!ownerUid) return;                                         // a layer this person added for themselves
++      if (ownerUid === this.user.uid && !isRelay) return;            // my own layer: I'm the source of truth
++      let want = wanted[layer.uuid] || {};
++      layer.frames.slice().forEach(f => {
++        if (isRelay && this.myRelayStarts.has(f.start)) return;     // my turns
++        if (!want[f.start]) { f.remove(); changed = true; }
++      });
++      Object.keys(want).forEach(start => {
++        let d = want[start];
++        if (isRelay && this.myRelayStarts.has(d.start)) return;     // a frame I drew on my turn stays mine
++        let frame = layer.frames.find(f => f.start === d.start);
++        if (frame && frame._liveSig === d.sig && frame.end === d.end) return;
++        if (!frame) {
++          frame = new Wick.Frame({ start: d.start, end: d.end });
++          layer.addFrame(frame);
++        } else if (frame.end !== d.end) {
++          frame.end = d.end;
++        }
++        frame.paths.slice().forEach(p => p.remove());
++        (d.paths || []).forEach(json => {
++          try { frame.addPath(new Wick.Path({ json: JSON.parse(json) })); } catch (e) { console.warn('Live path:', e); }
++        });
++        frame._liveSig = d.sig;
++        changed = true;
++      });
++      // Other people's layers can be seen but not drawn on.
++      if (!isRelay && !layer.locked) { layer.locked = true; changed = true; }
++      let person = this.people[ownerUid];
++      let hide = !!(person && person.hidden);
++      if (!isRelay && layer.hidden !== hide) { layer.hidden = hide; changed = true; }
++    });
++
++    if (this.mode === 'together') changed = this.orderLayers() || changed;
++    tl._waitToFillFrameGaps = false;
++
++    if (changed) {
++      this.applying = true;
++      try {
++        this.editor.projectDidChange({ actionName: 'Live update', skipHistory: true });
++      } finally {
++        this.applying = false;
++      }
++    }
++    this.onChange('frames');
++  }
++
++  /** Teacher's layer at the bottom, then everyone in the order they joined, newest on top. */
++  orderLayers () {
++    let tl = this.timeline;
++    let byUuid = {};
++    Object.keys(this.layerUuids).forEach(k => { byUuid[this.layerUuids[k]] = k; });
++    let shared = tl.layers.filter(l => byUuid[l.uuid]);
++    let rank = (l) => {
++      let p = this.people[byUuid[l.uuid]] || {};
++      return (p.teacher ? -1e15 : 0) + (p.joinedAt || 0);
++    };
++    let sorted = shared.slice().sort((a, b) => rank(b) - rank(a));   // top first
++    let same = sorted.every((l, i) => l === shared[i]);
++    if (same) return false;
++    let active = this.project.activeLayer;
++    let slots = shared.map(l => tl.layers.indexOf(l)).sort((a, b) => a - b);
++    sorted.forEach((l, i) => l.move(slots[i]));
++    if (active) tl.activeLayerIndex = tl.layers.indexOf(active);
++    return true;
++  }
++
++  /* ---------- teacher tools ---------- */
++
++  setHidden (uid, hidden) {
++    let p = this.people[uid];
++    if (!p) return;
++    cloud.sessionPut(this.id, 'people', uid, Object.assign({}, p, { hidden: hidden })).catch(e => this.fail(e));
++  }
++
++  /** Teacher: clear everything one person drew in this session. */
++  clearPerson (uid) {
++    Object.keys(this.remote).forEach(docId => {
++      if (this.remote[docId].owner === uid) cloud.sessionDelete(this.id, 'frames', docId).catch(e => this.fail(e));
++    });
++  }
++
++  peopleList () {
++    return Object.keys(this.people).map(uid => Object.assign({ uid: uid }, this.people[uid]))
++      .sort((a, b) => (a.teacher ? -1 : 0) - (b.teacher ? -1 : 0) || (a.joinedAt || 0) - (b.joinedAt || 0));
++  }
++}
+diff --git a/src/Editor/Live/_livebar.scss b/src/Editor/Live/_livebar.scss
+new file mode 100644
+index 0000000..13cc2a7
+--- /dev/null
++++ b/src/Editor/Live/_livebar.scss
+@@ -0,0 +1,101 @@
++/* Live class sessions */
++.live-bars {
++  position: fixed;
++  top: 124px;           /* just under the tool rows, over the canvas's top-left corner */
++  left: 12px;
++  z-index: 2500;
++  display: flex;
++  flex-direction: column;
++  align-items: flex-start;
++  gap: 6px;
++  pointer-events: none;
++  max-width: calc(100vw - 20px);
++}
++.live-bar {
++  position: relative;
++  pointer-events: auto;
++  display: flex;
++  align-items: center;
++  flex-wrap: wrap;
++  gap: 8px;
++  padding: 6px 10px 6px 12px;
++  border-radius: 22px;
++  background: #2b2b2b;
++  color: #eee;
++  font-family: 'Nunito Sans', sans-serif;
++  font-size: 14px;
++  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
++  border: 2px solid #1EE29A;
++}
++.live-bar-invite { border-color: #ffb648; }
++.live-bar-watch { border-color: #4dabf7; padding: 4px 12px; font-size: 13px; }
++.live-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff4d4d; animation: live-pulse 1.4s infinite; }
++@keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
++.live-mode { font-weight: bold; }
++.live-note { flex-basis: 100%; font-size: 12px; opacity: 0.75; text-align: center; }
++.live-turn { padding: 2px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.1); }
++.live-turn-mine { background: #ffb648; color: #222; font-weight: bold; }
++.live-btn {
++  height: 32px;
++  padding: 0 12px;
++  border: none;
++  border-radius: 16px;
++  background: rgba(255, 255, 255, 0.12);
++  color: #eee;
++  font-weight: bold;
++  font-size: 13px;
++  cursor: pointer;
++  touch-action: manipulation;
++}
++.live-btn:disabled { opacity: 0.5; }
++.live-btn-go { background: #1EE29A; color: #222; }
++.live-btn-end { background: #e03131; color: #fff; }
++.live-people { border: none; background: transparent; color: #bbb; text-decoration: underline; cursor: pointer; font-size: 13px; }
++.live-people-list {
++  position: absolute;
++  top: 100%;
++  left: 12px;
++  margin-top: 6px;
++  min-width: 220px;
++  padding: 6px;
++  border-radius: 10px;
++  background: #2b2b2b;
++  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
++}
++.live-person { display: flex; align-items: center; gap: 6px; padding: 4px 6px; span { flex: 1; } }
++.live-small { border: none; border-radius: 10px; padding: 3px 8px; background: rgba(255, 255, 255, 0.12); color: #eee; font-size: 12px; cursor: pointer; }
++
++/* Teacher: student screens */
++.live-screens {
++  position: fixed;
++  inset: 0;
++  z-index: 3000;
++  background: rgba(20, 20, 20, 0.96);
++  color: #eee;
++  font-family: 'Nunito Sans', sans-serif;
++  display: flex;
++  flex-direction: column;
++  padding: 14px;
++  overflow-y: auto;
++}
++.live-screens-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
++.live-screens-title { font-size: 20px; font-weight: bold; }
++.live-screens-count { flex: 1; opacity: 0.7; }
++.live-screens-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
++.live-screens-empty { opacity: 0.7; padding: 30px; text-align: center; grid-column: 1 / -1; }
++.live-screen {
++  display: flex;
++  flex-direction: column;
++  gap: 4px;
++  padding: 6px;
++  border: none;
++  border-radius: 10px;
++  background: #333;
++  color: inherit;
++  cursor: pointer;
++  text-align: left;
++  img { width: 100%; border-radius: 6px; background: #404040; }
++}
++.live-screen-cap { font-size: 13px; opacity: 0.9; }
++.live-screen-big { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer;
++  img { max-width: 100%; max-height: calc(100vh - 120px); border-radius: 8px; } }
 diff --git a/src/Editor/Modals/BuiltinLibrary/BuiltinLibrary.jsx b/src/Editor/Modals/BuiltinLibrary/BuiltinLibrary.jsx
 index d30e413..fc812b3 100644
 --- a/src/Editor/Modals/BuiltinLibrary/BuiltinLibrary.jsx
@@ -4053,10 +4968,10 @@ index 0000000..71d4c4a
 +export default IconsPanel;
 diff --git a/src/Editor/Modals/MyWork/MyWork.jsx b/src/Editor/Modals/MyWork/MyWork.jsx
 new file mode 100644
-index 0000000..805f7a7
+index 0000000..bff4cd7
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/MyWork.jsx
-@@ -0,0 +1,966 @@
+@@ -0,0 +1,993 @@
 +/*
 + * My Work: student logins (class + picture + PIN), online saves, and teacher
 + * mode (classes, login cards, Learn publishing, Class Sounds).
@@ -4329,7 +5244,7 @@ index 0000000..805f7a7
 +  }
 +
 +  selectClass = (id) => {
-+    this.setState({ selectedClass: id, pins: {}, classProjects: null, confirmDelete: null, editingCode: false });
++    this.setState({ selectedClass: id, pins: {}, classProjects: null, confirmDelete: null, editingCode: false, confirmLive: null });
 +    cloud.getClassSecrets(id).then(pins => this.setState({ pins: pins })).catch(() => {});
 +    let picked = (this.state.teacherClasses || []).find(c => c.id === id);
 +    if (picked) cloud.loadAvatars((picked.students || []).map(x => x.uid)).catch(() => {});
@@ -4682,6 +5597,23 @@ index 0000000..805f7a7
 +    return { items, bad };
 +  }
 +
++  /** Teacher: start a live session for this class. Drawing modes ask once, since they close the open animation. */
++  startLive = (cls, mode) => {
++    if (mode !== 'watch' && this.state.confirmLive !== mode) { this.setState({ confirmLive: mode }); return; }
++    let project = window.editor && window.editor.project;
++    let bg = project && project.backgroundColor;
++    this.setState({ confirmLive: null });
++    this.run(() => cloud.startSession({
++      classId: cls.id, mode: mode,
++      width: project ? project.width : 720, height: project ? project.height : 480,
++      framerate: project ? project.framerate : 12,
++      background: bg ? (bg.hex || (bg.toCSS && bg.toCSS(true)) || '#ffffff') : '#ffffff',
++    })).then(id => {
++      window.dispatchEvent(new CustomEvent('keyflame-live-start', { detail: id }));
++      this.props.toggle();
++    }).catch(() => {});
++  }
++
 +  /** Teacher: give copies of work to one student, or to everyone in the class (student = null). */
 +  giveWork = (student, getItems) => {
 +    let cls = (this.state.teacherClasses || []).find(c => c.id === this.state.selectedClass);
@@ -4822,6 +5754,16 @@ index 0000000..805f7a7
 +                  onChange={e => this.setState({ addCount: e.target.value })} />
 +                <span>students</span>
 +                <button className='mywork-primary' disabled={busy} onClick={this.addStudents}>Add</button>
++              </div>
++              <div className='mywork-row mywork-live-row'>
++                <span className='mywork-give-label'>Live with the class:</span>
++                <button className='mywork-secondary' disabled={busy} onClick={() => this.startLive(cls, 'together')}>
++                  {this.state.confirmLive === 'together' ? 'Start? Your open animation closes' : 'Draw together'}
++                </button>
++                <button className='mywork-secondary' disabled={busy} onClick={() => this.startLive(cls, 'watch')}>Watch screens</button>
++                <button className='mywork-secondary' disabled={busy} onClick={() => this.startLive(cls, 'pass')}>
++                  {this.state.confirmLive === 'pass' ? 'Start? Your open animation closes' : 'Pass the frame'}
++                </button>
 +              </div>
 +              <div className='mywork-row mywork-give-row'>
 +                <span className='mywork-give-label'>Give every student a copy:</span>
@@ -5025,10 +5967,10 @@ index 0000000..805f7a7
 +export default MyWork;
 diff --git a/src/Editor/Modals/MyWork/_mywork.scss b/src/Editor/Modals/MyWork/_mywork.scss
 new file mode 100644
-index 0000000..b2bb0cf
+index 0000000..9aa1576
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/_mywork.scss
-@@ -0,0 +1,521 @@
+@@ -0,0 +1,524 @@
 +@import 'Editor/_wickbrand.scss';
 +
 +.mywork-modal-body {
@@ -5550,6 +6492,9 @@ index 0000000..b2bb0cf
 +  span { display: block; border-radius: 50%; background: #eee; }
 +}
 +.avatar-actions { margin-top: 6px; justify-content: center; }
++
++/* Starting a live session */
++.mywork-live-row { flex-wrap: wrap; gap: 8px; margin: 6px 0 4px 0; }
 diff --git a/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx b/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx
 new file mode 100644
 index 0000000..eacd34d
@@ -7260,10 +8205,10 @@ index f156841..8a781f0 100644
  .mobile-menu-overlay {
 diff --git a/src/cloud/cloud.js b/src/cloud/cloud.js
 new file mode 100644
-index 0000000..43a0d91
+index 0000000..90e98b8
 --- /dev/null
 +++ b/src/cloud/cloud.js
-@@ -0,0 +1,660 @@
+@@ -0,0 +1,726 @@
 +/*
 + * Cloud saves, student logins and Learn publishing, backed by Firebase
 + * (Authentication + Cloud Firestore, both on the free Spark plan).
@@ -7862,6 +8807,71 @@ index 0000000..43a0d91
 +  loadClassSound (id) { return B() ? B().loadClassSound(id) : readChunked(db.collection('classSounds').doc(id)); },
 +  deleteClassSound (id) { return B() ? B().deleteClassSound(id) : deleteChunked(db.collection('classSounds').doc(id)); },
 +
++  /* ----- Live class sessions: draw together, watch screens, pass the frame ----- */
++
++  /** Teacher: start a live session for a class. Ends any other live session of theirs for that class. */
++  async startSession ({ classId, mode, width, height, framerate, background }) {
++    let data = { teacher: null, classId: classId, mode: mode, status: 'live', width: width || 720, height: height || 480,
++      framerate: framerate || 12, background: background || '#ffffff', turnIndex: 0, turnFrame: 1 };
++    if (B()) return B().startSession(data);
++    data.teacher = currentUser.uid;
++    let old = await db.collection('sessions').where('teacher', '==', currentUser.uid).where('status', '==', 'live').get();
++    for (let d of old.docs) if (d.data().classId === classId) await d.ref.update({ status: 'ended' }).catch(() => {});
++    data.createdAt = window.firebase.firestore.FieldValue.serverTimestamp();
++    try {
++      let ref = await db.collection('sessions').add(data);
++      return ref.id;
++    } catch (e) {
++      if (/permission/i.test(e.code || e.message || '')) throw new Error('rules-outdated-live');
++      throw e;
++    }
++  },
++
++  endSession (id) { return this.updateSession(id, { status: 'ended' }); },
++
++  updateSession (id, fields) {
++    if (B()) return B().updateSession(id, fields);
++    return db.collection('sessions').doc(id).update(fields);
++  },
++
++  /** Live sessions that matter to whoever is signed in (a teacher's own, or a student's class). cb(list). */
++  watchLiveSessions (cb) {
++    if (B()) return B().watchLiveSessions(cb);
++    if (!currentUser || !db) return () => {};
++    let q = db.collection('sessions').where('status', '==', 'live');
++    if (currentUser.role === 'teacher') q = q.where('teacher', '==', currentUser.uid);
++    else if (currentUser.role === 'student') q = q.where('classId', '==', currentUser.classId);
++    else return () => {};
++    return q.onSnapshot(snap => cb(snap.docs.map(d => Object.assign({ id: d.id }, d.data()))),
++      e => { console.warn('Live sessions:', e); cb([]); });
++  },
++
++  /** One session's own document. cb(session or null). */
++  watchSession (id, cb) {
++    if (B()) return B().watchSession(id, cb);
++    return db.collection('sessions').doc(id).onSnapshot(d => cb(d.exists ? Object.assign({ id: d.id }, d.data()) : null),
++      e => { console.warn('Session:', e); cb(null); });
++  },
++
++  /** Write one document under a session: part is 'people', 'frames' or 'screens'. */
++  sessionPut (id, part, docId, data) {
++    if (B()) return B().sessionPut(id, part, docId, data);
++    return db.collection('sessions').doc(id).collection(part).doc(docId).set(data);
++  },
++
++  sessionDelete (id, part, docId) {
++    if (B()) return B().sessionDelete(id, part, docId);
++    return db.collection('sessions').doc(id).collection(part).doc(docId).delete();
++  },
++
++  /** Follow every document under a session part. cb([{type: 'added'|'modified'|'removed', id, data}]). */
++  sessionWatch (id, part, cb) {
++    if (B()) return B().sessionWatch(id, part, cb);
++    return db.collection('sessions').doc(id).collection(part).onSnapshot(
++      snap => cb(snap.docChanges().map(c => ({ type: c.type, id: c.doc.id, data: c.doc.data() }))),
++      e => console.warn('Session ' + part + ':', e));
++  },
++
 +  /* ----- My Sounds (each person's own recordings, in any project) ----- */
 +
 +  async listMySounds () {
@@ -7900,6 +8910,7 @@ index 0000000..43a0d91
 +    if (/code-taken/.test(code)) return 'Another class already uses that code. Try a different one.';
 +    if (/code-bad/.test(code)) return 'A class code needs 4 to 12 letters or numbers.';
 +    if (/avatar-too-big/.test(code)) return 'That drawing is too detailed to save. Try clearing a little and saving again.';
++    if (/rules-outdated-live/.test(code)) return 'Live sessions need the newest online rules. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules) and publish.';
 +    if (/rules-outdated-sounds/.test(code)) return 'Saving sounds needs the newest online rules. Ask your teacher to update the Firebase rules.';
 +    if (/rules-outdated-give/.test(code)) return 'The online rules need updating before you can give students work. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules), publish, and try again.';
 +    if (/rules-outdated/.test(code)) return 'The online rules need updating before class codes can change. Paste the new firestore.rules into the Firebase console (Firestore Database > Rules), publish, and try again.';
