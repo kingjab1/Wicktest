@@ -1,5 +1,5 @@
 diff --git a/engine/src/base/Layer.js b/engine/src/base/Layer.js
-index d2b170a..27f0456 100644
+index d2b170ad..27f04560 100644
 --- a/engine/src/base/Layer.js
 +++ b/engine/src/base/Layer.js
 @@ -33,6 +33,8 @@ Wick.Layer = class extends Wick.Base {
@@ -69,7 +69,7 @@ index d2b170a..27f0456 100644
  
      get classname () {
 diff --git a/engine/src/base/Project.js b/engine/src/base/Project.js
-index 498bb9f..9956e39 100644
+index 498bb9fa..9956e39b 100644
 --- a/engine/src/base/Project.js
 +++ b/engine/src/base/Project.js
 @@ -671,9 +671,9 @@ Wick.Project = class extends Wick.Base {
@@ -94,7 +94,7 @@ index 498bb9f..9956e39 100644
              !this.activeLayer.hidden;
      }
 diff --git a/engine/src/base/asset/SoundAsset.js b/engine/src/base/asset/SoundAsset.js
-index 940057c..d08f07a 100644
+index 940057c5..d08f07a1 100644
 --- a/engine/src/base/asset/SoundAsset.js
 +++ b/engine/src/base/asset/SoundAsset.js
 @@ -25,7 +25,7 @@ Wick.SoundAsset = class extends Wick.FileAsset {
@@ -116,7 +116,7 @@ index 940057c..d08f07a 100644
  
      /**
 diff --git a/engine/src/gui/ActionButtonsContainer.js b/engine/src/gui/ActionButtonsContainer.js
-index 539a21f..b7a5f00 100644
+index 539a21f2..b7a5f007 100644
 --- a/engine/src/gui/ActionButtonsContainer.js
 +++ b/engine/src/gui/ActionButtonsContainer.js
 @@ -47,6 +47,22 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
@@ -202,7 +202,7 @@ index 539a21f..b7a5f00 100644
  
          ctx.restore();
 diff --git a/engine/src/gui/Frame.js b/engine/src/gui/Frame.js
-index c140aa3..35c850b 100644
+index c140aa3d..35c850ba 100644
 --- a/engine/src/gui/Frame.js
 +++ b/engine/src/gui/Frame.js
 @@ -17,6 +17,22 @@
@@ -332,7 +332,7 @@ index c140aa3..35c850b 100644
              this._ghost.finish();
              this._ghost = null;
 diff --git a/engine/src/gui/FrameGhost.js b/engine/src/gui/FrameGhost.js
-index 09a03cd..3452bd4 100644
+index 09a03cdd..3452bd48 100644
 --- a/engine/src/gui/FrameGhost.js
 +++ b/engine/src/gui/FrameGhost.js
 @@ -88,6 +88,37 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
@@ -374,7 +374,7 @@ index 09a03cd..3452bd4 100644
              var layer = timeline.layers[frame._originalLayerIndex + this.moveRows];
              delete frame._originalLayerIndex;
 diff --git a/engine/src/gui/FramesContainer.js b/engine/src/gui/FramesContainer.js
-index 7669eae..0dba53b 100644
+index 7669eaed..0dba53b1 100644
 --- a/engine/src/gui/FramesContainer.js
 +++ b/engine/src/gui/FramesContainer.js
 @@ -128,6 +128,12 @@ Wick.GUIElement.FramesContainer = class extends Wick.GUIElement {
@@ -391,7 +391,7 @@ index 7669eae..0dba53b 100644
          if(this._selectionBox) {
              this._selectionBox.draw();
 diff --git a/engine/src/gui/Layer.js b/engine/src/gui/Layer.js
-index da230b1..6d629a9 100644
+index da230b12..6d629a9b 100644
 --- a/engine/src/gui/Layer.js
 +++ b/engine/src/gui/Layer.js
 @@ -54,6 +54,35 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
@@ -491,7 +491,7 @@ index da230b1..6d629a9 100644
          if(this.mouseState === 'down') {
              ctx.fillStyle = 'red';
 diff --git a/engine/src/gui/NumberLine.js b/engine/src/gui/NumberLine.js
-index 938d395..4faa752 100644
+index 938d395e..4faa7529 100644
 --- a/engine/src/gui/NumberLine.js
 +++ b/engine/src/gui/NumberLine.js
 @@ -28,6 +28,8 @@ Wick.GUIElement.NumberLine = class extends Wick.GUIElement {
@@ -547,7 +547,7 @@ index 938d395..4faa752 100644
  
 diff --git a/engine/src/gui/PlayRangeHandle.js b/engine/src/gui/PlayRangeHandle.js
 new file mode 100644
-index 0000000..d4e41bc
+index 00000000..d4e41bc1
 --- /dev/null
 +++ b/engine/src/gui/PlayRangeHandle.js
 @@ -0,0 +1,78 @@
@@ -630,7 +630,7 @@ index 0000000..d4e41bc
 +    }
 +};
 diff --git a/engine/src/gui/Project.js b/engine/src/gui/Project.js
-index f681cb5..efd30c2 100644
+index f681cb56..efd30c2d 100644
 --- a/engine/src/gui/Project.js
 +++ b/engine/src/gui/Project.js
 @@ -443,6 +443,12 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
@@ -647,7 +647,7 @@ index f681cb5..efd30c2 100644
              target && target.onMouseUp(e);
          } else if (this.canvasClicked && this._lastClickedElem === target) {
 diff --git a/engine/src/tools/Cursor.js b/engine/src/tools/Cursor.js
-index c7bb275..802583a 100644
+index c7bb2754..802583ae 100644
 --- a/engine/src/tools/Cursor.js
 +++ b/engine/src/tools/Cursor.js
 @@ -114,6 +114,8 @@ Wick.Tools.Cursor = class extends Wick.Tool {
@@ -691,7 +691,7 @@ index c7bb275..802583a 100644
                  }
              }
 diff --git a/engine/src/tools/PathCursor.js b/engine/src/tools/PathCursor.js
-index 3d5b284..bbe16b5 100644
+index 3d5b2849..bbe16b55 100644
 --- a/engine/src/tools/PathCursor.js
 +++ b/engine/src/tools/PathCursor.js
 @@ -288,10 +288,10 @@ Wick.Tools.PathCursor = class extends Wick.Tool {
@@ -708,7 +708,7 @@ index 3d5b284..bbe16b5 100644
                  }
              }
 diff --git a/engine/src/tools/Text.js b/engine/src/tools/Text.js
-index 7ca8938..01fd0ef 100644
+index 7ca89386..01fd0efc 100644
 --- a/engine/src/tools/Text.js
 +++ b/engine/src/tools/Text.js
 @@ -60,7 +60,7 @@ Wick.Tools.Text = class extends Wick.Tool {
@@ -721,7 +721,7 @@ index 7ca8938..01fd0ef 100644
              this.setCursor('text');
          } else {
 diff --git a/engine/src/tools/Tool.js b/engine/src/tools/Tool.js
-index 0c44122..1427807 100644
+index 0c441224..14278075 100644
 --- a/engine/src/tools/Tool.js
 +++ b/engine/src/tools/Tool.js
 @@ -305,3 +305,15 @@ Wick.Tool = class {
@@ -741,7 +741,7 @@ index 0c44122..1427807 100644
 +};
 +
 diff --git a/engine/src/view/View.Layer.js b/engine/src/view/View.Layer.js
-index b6d4d2b..6946a59 100644
+index b6d4d2b9..6946a592 100644
 --- a/engine/src/view/View.Layer.js
 +++ b/engine/src/view/View.Layer.js
 @@ -42,6 +42,7 @@ Wick.View.Layer = class extends Wick.View {
@@ -760,7 +760,7 @@ index b6d4d2b..6946a59 100644
      }
  }
 diff --git a/engine/src/view/View.Project.js b/engine/src/view/View.Project.js
-index 69315c3..387952b 100644
+index 69315c35..387952b8 100644
 --- a/engine/src/view/View.Project.js
 +++ b/engine/src/view/View.Project.js
 @@ -377,8 +377,7 @@ Wick.View.Project = class extends Wick.View {
@@ -791,7 +791,7 @@ index 69315c3..387952b 100644
  
          // Render selection
 diff --git a/engine/src/view/View.Timeline.js b/engine/src/view/View.Timeline.js
-index 7cb9e16..c478065 100644
+index 7cb9e163..c4780650 100644
 --- a/engine/src/view/View.Timeline.js
 +++ b/engine/src/view/View.Timeline.js
 @@ -29,14 +29,138 @@ Wick.View.Timeline = class extends Wick.View {
@@ -940,7 +940,7 @@ index 7cb9e16..c478065 100644
 +
  }
 diff --git a/engine/src/view/paper-ext/Paper.SelectionBox.js b/engine/src/view/paper-ext/Paper.SelectionBox.js
-index 8c4ae20..7dedc79 100644
+index 8c4ae209..7dedc796 100644
 --- a/engine/src/view/paper-ext/Paper.SelectionBox.js
 +++ b/engine/src/view/paper-ext/Paper.SelectionBox.js
 @@ -147,9 +147,18 @@ paper.SelectionBox = class {
@@ -966,7 +966,7 @@ index 8c4ae20..7dedc79 100644
  };
  
 diff --git a/engine/src/view/paper-ext/Paper.SelectionWidget.js b/engine/src/view/paper-ext/Paper.SelectionWidget.js
-index a668396..aa6e09e 100644
+index a6683960..aa6e09e0 100644
 --- a/engine/src/view/paper-ext/Paper.SelectionWidget.js
 +++ b/engine/src/view/paper-ext/Paper.SelectionWidget.js
 @@ -272,6 +272,17 @@ class SelectionWidget {
@@ -988,7 +988,7 @@ index a668396..aa6e09e 100644
              var d = this._ghost.position.subtract(this._ghost.data.initialPosition);
              this.translateSelection(d);
 diff --git a/package.json b/package.json
-index 46a1e31..2c2aaf0 100644
+index 46a1e31a..2c2aaf0f 100644
 --- a/package.json
 +++ b/package.json
 @@ -21,7 +21,7 @@
@@ -1016,7 +1016,7 @@ index 46a1e31..2c2aaf0 100644
 +}
 \ No newline at end of file
 diff --git a/public/index.html b/public/index.html
-index 8a95456..ba6d485 100644
+index 8a954567..ba6d4855 100644
 --- a/public/index.html
 +++ b/public/index.html
 @@ -5,7 +5,6 @@
@@ -1108,7 +1108,7 @@ index 8a95456..ba6d485 100644
      <div id="wait-overlay">
        Please wait...
 diff --git a/src/Editor/Editor.jsx b/src/Editor/Editor.jsx
-index f4c1ad4..5867477 100644
+index f4c1ad43..3e33fba8 100644
 --- a/src/Editor/Editor.jsx
 +++ b/src/Editor/Editor.jsx
 @@ -18,6 +18,9 @@
@@ -1121,16 +1121,17 @@ index f4c1ad4..5867477 100644
  
  import './_editor.scss';
  import './styles/default_theme.css';
-@@ -55,6 +58,8 @@ import OutlinerExpandButton from './Panels/OutlinerExpandButton/OutlinerExpandBu
+@@ -55,6 +58,9 @@ import OutlinerExpandButton from './Panels/OutlinerExpandButton/OutlinerExpandBu
  import WickCodeEditor from './PopOuts/WickCodeEditor/WickCodeEditor';
  
  import EditorWrapper from './EditorWrapper';
 +import LiveBar from './Live/LiveBar';
++import VideoImport from './Modals/VideoImport/VideoImport';
 +import { openLayerModeMenu } from './Panels/Timeline/layerModeMenu';
  
  const { version } = require('../../package.json');
  
-@@ -160,6 +165,13 @@ class Editor extends EditorCore {
+@@ -160,6 +166,13 @@ class Editor extends EditorCore {
         */
        window.warnBeforeSave = (args) => {this.openWarningModal(args)};
      }
@@ -1144,7 +1145,20 @@ index f4c1ad4..5867477 100644
  
      // Wick Project File Input
      this.openProjectFileFromClient = window.createFileInput({
-@@ -202,7 +214,7 @@ class Editor extends EditorCore {
+@@ -168,6 +181,12 @@ class Editor extends EditorCore {
+     });
+ 
+     // Wick file input
++    this.openVideoFileFromClient = window.createFileInput({
++      accept: 'video/*,.mp4,.mov,.m4v,.webm',
++      onChange: (e) => { let f = e.target.files && e.target.files[0]; if (f) this.openVideoImport(f); },
++      multiple: false,
++    });
++
+     this.openAssetFileFromClient = window.createFileInput({
+       accept: window.Wick.FileAsset.getValidExtensions().join(', '),
+       onChange: this.handleAssetFileImport,
+@@ -202,7 +221,7 @@ class Editor extends EditorCore {
    }
  
    UNSAFE_componentWillMount = () => {
@@ -1153,7 +1167,7 @@ index f4c1ad4..5867477 100644
      // Initialize "live" engine state
      this.project = new window.Wick.Project();
      this.attachErrorHandlers();
-@@ -264,6 +276,49 @@ class Editor extends EditorCore {
+@@ -264,6 +283,49 @@ class Editor extends EditorCore {
  
    componentDidMount = () => {
      console.log("Project Mounted");
@@ -1203,7 +1217,7 @@ index f4c1ad4..5867477 100644
      this.hidePreloader();
      this.onWindowResize();
      if(!this.tryToParseProjectURL()) {
-@@ -276,6 +331,7 @@ class Editor extends EditorCore {
+@@ -276,6 +338,7 @@ class Editor extends EditorCore {
    componentDidUpdate = (prevProps, prevState) => {
      if(this.state.previewPlaying && !prevState.previewPlaying) {
        this.project.view.canvas.focus();
@@ -1211,7 +1225,7 @@ index f4c1ad4..5867477 100644
        this.project.play({
          onError: (error) => {
            if (error) {
-@@ -290,10 +346,11 @@ class Editor extends EditorCore {
+@@ -290,10 +353,11 @@ class Editor extends EditorCore {
          },
          onAfterTick: () => {
            //this.project.view.render();
@@ -1224,7 +1238,7 @@ index f4c1ad4..5867477 100644
          },
        });
      }
-@@ -668,7 +725,24 @@ class Editor extends EditorCore {
+@@ -668,7 +732,24 @@ class Editor extends EditorCore {
      // Save state to history if needed
      if(!options.skipHistory) {
        this.project.history.pushState(window.Wick.History.StateType.ONLY_VISIBLE_OBJECTS, options.actionName);
@@ -1249,7 +1263,23 @@ index f4c1ad4..5867477 100644
  
      // Render engine
      this.project.view.render();
-@@ -928,6 +1002,13 @@ class Editor extends EditorCore {
+@@ -869,6 +950,15 @@ class Editor extends EditorCore {
+     this.openProjectFileFromClient();
+   }
+ 
++  openVideoFileDialog = () => {
++    this.openVideoFileFromClient();
++  }
++
++  /** Show the "Add a video to draw over" window for this file. */
++  openVideoImport = (file) => {
++    this.setState({ videoImportFile: file });
++  }
++
+   openImportAssetFileDialog = () => {
+     this.openAssetFileFromClient();
+   }
+@@ -928,6 +1018,16 @@ class Editor extends EditorCore {
      return (
        <DndProvider backend={HTML5Backend}>
        <EditorWrapper editor={this}>
@@ -1260,10 +1290,13 @@ index f4c1ad4..5867477 100644
 +            <button className='icon-drawing-cancel' onClick={() => this.finishIconDrawing()}>Cancel</button>
 +          </div>}
 +        <LiveBar editor={this} />
++        {this.state.videoImportFile &&
++          <VideoImport key={this.state.videoImportFile.name + this.state.videoImportFile.size} editor={this}
++            file={this.state.videoImportFile} onClose={() => this.setState({ videoImportFile: null })} />}
          {/* Menu Bar */}
  
          <div id="menu-bar-container">
-@@ -1083,6 +1164,7 @@ class Editor extends EditorCore {
+@@ -1083,6 +1183,7 @@ class Editor extends EditorCore {
                            addTweenKeyframe={this.addTweenKeyframe}
                            onRef={ref => this.timelineComponent = ref}
                            dragSoundOntoTimeline={this.dragSoundOntoTimeline}
@@ -1271,7 +1304,15 @@ index f4c1ad4..5867477 100644
  
                            getToolSetting={this.getToolSetting}
                            setToolSetting={this.setToolSetting}
-@@ -1129,6 +1211,7 @@ class Editor extends EditorCore {
+@@ -1108,6 +1209,7 @@ class Editor extends EditorCore {
+                           assets={this.project.getAssets()}
+                           openModal={this.openModal}
+                           openImportAssetFileDialog={this.openImportAssetFileDialog}
++                        openVideoImport={this.openVideoFileDialog}
+                           selectObjects={this.selectObjects}
+                           clearSelection={this.clearSelection}
+                           isObjectSelected={this.isObjectSelected}
+@@ -1129,6 +1231,7 @@ class Editor extends EditorCore {
                            addTweenKeyframe={this.addTweenKeyframe}
                            onRef={ref => this.timelineComponent = ref}
                            dragSoundOntoTimeline={this.dragSoundOntoTimeline}
@@ -1279,8 +1320,16 @@ index f4c1ad4..5867477 100644
                          />}
                        </DockedPanel>
                      </ReflexElement>
+@@ -1211,6 +1314,7 @@ class Editor extends EditorCore {
+                         assets={this.project.getAssets()}
+                         openModal={this.openModal}
+                         openImportAssetFileDialog={this.openImportAssetFileDialog}
++                        openVideoImport={this.openVideoFileDialog}
+                         selectObjects={this.selectObjects}
+                         clearSelection={this.clearSelection}
+                         isObjectSelected={this.isObjectSelected}
 diff --git a/src/Editor/EditorCore.jsx b/src/Editor/EditorCore.jsx
-index 0383385..90a7aa5 100644
+index 03833858..08f84b4b 100644
 --- a/src/Editor/EditorCore.jsx
 +++ b/src/Editor/EditorCore.jsx
 @@ -17,12 +17,14 @@
@@ -1306,7 +1355,25 @@ index 0383385..90a7aa5 100644
      this.project.recenter();
      this.projectDidChange( { skipHistory: true, actionName: "recenterCanvas"} );
    }
-@@ -1336,6 +1339,180 @@ class EditorCore extends Component {
+@@ -912,6 +915,17 @@ class EditorCore extends Component {
+   createAssets = (acceptedFiles, rejectedFiles, options) => {
+     if (!options) options = {};
+ 
++    // Videos open the "Add a video to draw over" window instead of becoming assets.
++    let isVideo = (f) => f && ((f.type || '').startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name || ''));
++    let all = Array.from(acceptedFiles || []).concat(Array.from(rejectedFiles || []));
++    let video = all.find(isVideo);
++    if (video && this.openVideoImport) {
++      this.openVideoImport(video);
++      acceptedFiles = Array.from(acceptedFiles || []).filter(f => !isVideo(f));
++      rejectedFiles = Array.from(rejectedFiles || []).filter(f => !isVideo(f));
++      if (!acceptedFiles.length && !rejectedFiles.length) return;
++    }
++
+     let toastID = this.toast('Importing files...', 'info');
+ 
+     // Error message for failed uploads
+@@ -1336,6 +1350,180 @@ class EditorCore extends Component {
      this.project.prepareProjectForEditor();
    }
  
@@ -1487,7 +1554,7 @@ index 0383385..90a7aa5 100644
    openNewProjectConfirmation = () => {
      this.openWarningModal({
        description: "You will lose any unsaved changes.",
-@@ -1609,8 +1786,9 @@ class EditorCore extends Component {
+@@ -1609,8 +1797,9 @@ class EditorCore extends Component {
  
      this.setState({
        previewPlaying: false,
@@ -1499,7 +1566,7 @@ index 0383385..90a7aa5 100644
      });
  
      if(error) {
-@@ -1707,6 +1885,799 @@ class EditorCore extends Component {
+@@ -1707,6 +1896,799 @@ class EditorCore extends Component {
      return this.project.hasFont(font);
    }
  
@@ -2300,7 +2367,7 @@ index 0383385..90a7aa5 100644
        var frames = this.project.selection.getSelectedObjects('Frame');
        this.project.extendFrames(frames);
 diff --git a/src/Editor/EditorWrapper.jsx b/src/Editor/EditorWrapper.jsx
-index d19a6c0..8aac91a 100644
+index d19a6c01..8aac91a0 100644
 --- a/src/Editor/EditorWrapper.jsx
 +++ b/src/Editor/EditorWrapper.jsx
 @@ -67,6 +67,12 @@ export default function EditorWrapper(props) {
@@ -2318,7 +2385,7 @@ index d19a6c0..8aac91a 100644
                      createButtonFromSelection={props.editor.createButtonFromSelection}
 diff --git a/src/Editor/Gestures/canvasGestures.js b/src/Editor/Gestures/canvasGestures.js
 new file mode 100644
-index 0000000..e3c3a6c
+index 00000000..e3c3a6cb
 --- /dev/null
 +++ b/src/Editor/Gestures/canvasGestures.js
 @@ -0,0 +1,541 @@
@@ -2865,7 +2932,7 @@ index 0000000..e3c3a6c
 +}
 diff --git a/src/Editor/Gestures/hoverLabels.js b/src/Editor/Gestures/hoverLabels.js
 new file mode 100644
-index 0000000..6a4ffc6
+index 00000000..6a4ffc60
 --- /dev/null
 +++ b/src/Editor/Gestures/hoverLabels.js
 @@ -0,0 +1,53 @@
@@ -2924,7 +2991,7 @@ index 0000000..6a4ffc6
 +}
 diff --git a/src/Editor/Icons/siteIcons.js b/src/Editor/Icons/siteIcons.js
 new file mode 100644
-index 0000000..13583f5
+index 00000000..13583f50
 --- /dev/null
 +++ b/src/Editor/Icons/siteIcons.js
 @@ -0,0 +1,138 @@
@@ -3068,7 +3135,7 @@ index 0000000..13583f5
 +}
 diff --git a/src/Editor/Live/LiveBar.jsx b/src/Editor/Live/LiveBar.jsx
 new file mode 100644
-index 0000000..557044d
+index 00000000..557044d7
 --- /dev/null
 +++ b/src/Editor/Live/LiveBar.jsx
 @@ -0,0 +1,347 @@
@@ -3421,7 +3488,7 @@ index 0000000..557044d
 +}
 diff --git a/src/Editor/Live/LiveSession.js b/src/Editor/Live/LiveSession.js
 new file mode 100644
-index 0000000..84cf07e
+index 00000000..84cf07e5
 --- /dev/null
 +++ b/src/Editor/Live/LiveSession.js
 @@ -0,0 +1,439 @@
@@ -3866,7 +3933,7 @@ index 0000000..84cf07e
 +}
 diff --git a/src/Editor/Live/_livebar.scss b/src/Editor/Live/_livebar.scss
 new file mode 100644
-index 0000000..13cc2a7
+index 00000000..13cc2a73
 --- /dev/null
 +++ b/src/Editor/Live/_livebar.scss
 @@ -0,0 +1,101 @@
@@ -3972,7 +4039,7 @@ index 0000000..13cc2a7
 +.live-screen-big { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer;
 +  img { max-width: 100%; max-height: calc(100vh - 120px); border-radius: 8px; } }
 diff --git a/src/Editor/Modals/BuiltinLibrary/BuiltinLibrary.jsx b/src/Editor/Modals/BuiltinLibrary/BuiltinLibrary.jsx
-index d30e413..fc812b3 100644
+index d30e413d..fc812b39 100644
 --- a/src/Editor/Modals/BuiltinLibrary/BuiltinLibrary.jsx
 +++ b/src/Editor/Modals/BuiltinLibrary/BuiltinLibrary.jsx
 @@ -25,7 +25,7 @@ import ActionButton from 'Editor/Util/ActionButton/ActionButton';
@@ -4015,7 +4082,7 @@ index d30e413..fc812b3 100644
      fetch (path)
      .then((response) => response.blob())
 diff --git a/src/Editor/Modals/EditorInfo/EditorInfo.jsx b/src/Editor/Modals/EditorInfo/EditorInfo.jsx
-index e05fbc4..1c9daf2 100644
+index e05fbc49..1c9daf25 100644
 --- a/src/Editor/Modals/EditorInfo/EditorInfo.jsx
 +++ b/src/Editor/Modals/EditorInfo/EditorInfo.jsx
 @@ -37,15 +37,13 @@ class WelcomeModal extends Component {
@@ -4041,7 +4108,7 @@ index e05fbc4..1c9daf2 100644
                      <div className="editor-info-open-source-notices">
                          <ActionButton
 diff --git a/src/Editor/Modals/EditorInfo/_editorinfo.scss b/src/Editor/Modals/EditorInfo/_editorinfo.scss
-index ede6b7d..6ad7c49 100644
+index ede6b7d3..6ad7c49d 100644
 --- a/src/Editor/Modals/EditorInfo/_editorinfo.scss
 +++ b/src/Editor/Modals/EditorInfo/_editorinfo.scss
 @@ -21,4 +21,11 @@
@@ -4060,7 +4127,7 @@ index ede6b7d..6ad7c49 100644
 +}
 diff --git a/src/Editor/Modals/Learn/Learn.jsx b/src/Editor/Modals/Learn/Learn.jsx
 new file mode 100644
-index 0000000..ca91a83
+index 00000000..ca91a832
 --- /dev/null
 +++ b/src/Editor/Modals/Learn/Learn.jsx
 @@ -0,0 +1,214 @@
@@ -4280,7 +4347,7 @@ index 0000000..ca91a83
 +export default Learn;
 diff --git a/src/Editor/Modals/Learn/_learn.scss b/src/Editor/Modals/Learn/_learn.scss
 new file mode 100644
-index 0000000..0b52fe6
+index 00000000..0b52fe6f
 --- /dev/null
 +++ b/src/Editor/Modals/Learn/_learn.scss
 @@ -0,0 +1,227 @@
@@ -4512,7 +4579,7 @@ index 0000000..0b52fe6
 +  }
 +}
 diff --git a/src/Editor/Modals/MobileMenu/MobileMenu.jsx b/src/Editor/Modals/MobileMenu/MobileMenu.jsx
-index 270900a..ed46549 100644
+index 270900a9..ed465496 100644
 --- a/src/Editor/Modals/MobileMenu/MobileMenu.jsx
 +++ b/src/Editor/Modals/MobileMenu/MobileMenu.jsx
 @@ -32,7 +32,9 @@ class MobileMenu extends Component {
@@ -4527,7 +4594,7 @@ index 270900a..ed46549 100644
          {text: "export", icon: "export", action: () => this.props.openModal('ExportOptions')},
          {text: "settings", icon: "gear-white", action: () => this.props.openModal('SettingsModal')},
 diff --git a/src/Editor/Modals/ModalHandler/ModalHandler.jsx b/src/Editor/Modals/ModalHandler/ModalHandler.jsx
-index b3f225d..a6f82a1 100644
+index b3f225db..a6f82a16 100644
 --- a/src/Editor/Modals/ModalHandler/ModalHandler.jsx
 +++ b/src/Editor/Modals/ModalHandler/ModalHandler.jsx
 @@ -28,6 +28,8 @@ import GeneralWarning from '../GeneralWarning/GeneralWarning';
@@ -4568,7 +4635,7 @@ index b3f225d..a6f82a1 100644
            builtinPreviews={this.props.builtinPreviews}
 diff --git a/src/Editor/Modals/MyWork/AvatarEditor.jsx b/src/Editor/Modals/MyWork/AvatarEditor.jsx
 new file mode 100644
-index 0000000..21e4d42
+index 00000000..21e4d42c
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/AvatarEditor.jsx
 @@ -0,0 +1,232 @@
@@ -4806,7 +4873,7 @@ index 0000000..21e4d42
 +}
 diff --git a/src/Editor/Modals/MyWork/IconsPanel.jsx b/src/Editor/Modals/MyWork/IconsPanel.jsx
 new file mode 100644
-index 0000000..71d4c4a
+index 00000000..71d4c4a2
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/IconsPanel.jsx
 @@ -0,0 +1,156 @@
@@ -4968,7 +5035,7 @@ index 0000000..71d4c4a
 +export default IconsPanel;
 diff --git a/src/Editor/Modals/MyWork/MyWork.jsx b/src/Editor/Modals/MyWork/MyWork.jsx
 new file mode 100644
-index 0000000..bff4cd7
+index 00000000..bff4cd70
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/MyWork.jsx
 @@ -0,0 +1,993 @@
@@ -5967,7 +6034,7 @@ index 0000000..bff4cd7
 +export default MyWork;
 diff --git a/src/Editor/Modals/MyWork/_mywork.scss b/src/Editor/Modals/MyWork/_mywork.scss
 new file mode 100644
-index 0000000..9aa1576
+index 00000000..9aa1576e
 --- /dev/null
 +++ b/src/Editor/Modals/MyWork/_mywork.scss
 @@ -0,0 +1,524 @@
@@ -6497,7 +6564,7 @@ index 0000000..9aa1576
 +.mywork-live-row { flex-wrap: wrap; gap: 8px; margin: 6px 0 4px 0; }
 diff --git a/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx b/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx
 new file mode 100644
-index 0000000..eacd34d
+index 00000000..eacd34d7
 --- /dev/null
 +++ b/src/Editor/Modals/SoundLibrary/SoundLibrary.jsx
 @@ -0,0 +1,242 @@
@@ -6745,7 +6812,7 @@ index 0000000..eacd34d
 +export default SoundLibrary;
 diff --git a/src/Editor/Modals/SoundLibrary/SoundRecorder.jsx b/src/Editor/Modals/SoundLibrary/SoundRecorder.jsx
 new file mode 100644
-index 0000000..5f60bc4
+index 00000000..5f60bc42
 --- /dev/null
 +++ b/src/Editor/Modals/SoundLibrary/SoundRecorder.jsx
 @@ -0,0 +1,357 @@
@@ -7108,7 +7175,7 @@ index 0000000..5f60bc4
 +export default SoundRecorder;
 diff --git a/src/Editor/Modals/SoundLibrary/_soundlibrary.scss b/src/Editor/Modals/SoundLibrary/_soundlibrary.scss
 new file mode 100644
-index 0000000..dd4ccc7
+index 00000000..dd4ccc78
 --- /dev/null
 +++ b/src/Editor/Modals/SoundLibrary/_soundlibrary.scss
 @@ -0,0 +1,262 @@
@@ -7374,8 +7441,381 @@ index 0000000..dd4ccc7
 +  color: #ccc; cursor: pointer; touch-action: manipulation; font-weight: bold;
 +}
 +.sound-lib-delete-sure { background: #e03131; color: #fff; padding: 0 10px; }
+diff --git a/src/Editor/Modals/VideoImport/VideoImport.jsx b/src/Editor/Modals/VideoImport/VideoImport.jsx
+new file mode 100644
+index 00000000..850944ed
+--- /dev/null
++++ b/src/Editor/Modals/VideoImport/VideoImport.jsx
+@@ -0,0 +1,323 @@
++/*
++ * Bring in a video to draw over (rotoscoping).
++ * The video's frames become pictures on their own layer at the bottom of the timeline, one per frame
++ * (or one every 2 frames). By default it's a guide layer: you see it while drawing, and it's left out
++ * of exports. The video's sound can come along on the Sounds layer.
++ */
++
++import React, { Component } from 'react';
++import ReactDOM from 'react-dom';
++
++import './_videoimport.scss';
++
++const MAX_FRAMES = 600;
++const SAVE_LIMIT_MB = 15;
++
++function encodeWav (channels, sampleRate) {
++  let n = channels[0].length;
++  let numCh = channels.length;
++  let buffer = new ArrayBuffer(44 + n * numCh * 2);
++  let view = new DataView(buffer);
++  let str = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
++  str(0, 'RIFF'); view.setUint32(4, 36 + n * numCh * 2, true); str(8, 'WAVE');
++  str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, numCh, true);
++  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * numCh * 2, true);
++  view.setUint16(32, numCh * 2, true); view.setUint16(34, 16, true);
++  str(36, 'data'); view.setUint32(40, n * numCh * 2, true);
++  let o = 44;
++  for (let i = 0; i < n; i++) {
++    for (let c = 0; c < numCh; c++) {
++      let s = Math.max(-1, Math.min(1, channels[c][i]));
++      view.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
++      o += 2;
++    }
++  }
++  return new Blob([buffer], { type: 'audio/wav' });
++}
++
++function wait (ms) { return new Promise(r => setTimeout(r, ms)); }
++
++/** Move a video to a time and resolve once that picture is ready to draw. */
++function seekTo (video, t) {
++  return new Promise(resolve => {
++    let done = false;
++    let finish = () => {
++      if (done) return;
++      done = true;
++      video.removeEventListener('seeked', onSeeked);
++      // Wait for the new picture to be ready, but never hang if the browser doesn't say so.
++      let resolved = false;
++      let go = () => { if (!resolved) { resolved = true; resolve(); } };
++      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(go);
++      setTimeout(go, video.requestVideoFrameCallback ? 150 : 40);
++    };
++    let onSeeked = () => finish();
++    video.addEventListener('seeked', onSeeked);
++    setTimeout(finish, 2500);   // some videos never say "seeked" for the very same time
++    video.currentTime = t;
++  });
++}
++
++export default class VideoImport extends Component {
++  constructor (props) {
++    super(props);
++    let project = props.editor.project;
++    this.state = {
++      url: URL.createObjectURL(props.file),
++      ready: false, failed: false,
++      duration: 0, videoW: 0, videoH: 0,
++      start: 0, end: 0,
++      everyOther: project.framerate > 12,
++      smaller: false,
++      opacity: 60,
++      withSound: true,
++      referenceOnly: true,
++      working: false, progress: 0, stage: '',
++    };
++    this.name = (props.file.name || 'Video').replace(/\.[a-z0-9]+$/i, '').slice(0, 40) || 'Video';
++  }
++
++  componentWillUnmount () {
++    this.cancelled = true;
++    URL.revokeObjectURL(this.state.url);
++  }
++
++  loaded = () => {
++    let v = this.preview;
++    if (!v) return;
++    let duration = isFinite(v.duration) ? v.duration : 0;
++    this.setState({ ready: true, duration: duration, videoW: v.videoWidth, videoH: v.videoHeight,
++      start: 0, end: Math.min(duration, this.maxSeconds()) });
++  }
++
++  failed = () => this.setState({ failed: true })
++
++  fps () { return this.props.editor.project.framerate || 12; }
++  step () { return this.state.everyOther ? 2 : 1; }
++  maxSeconds () { return MAX_FRAMES * this.step() / this.fps(); }
++
++  frameCount () {
++    let { start, end } = this.state;
++    return Math.max(0, Math.ceil((end - start) * this.fps() / this.step()));
++  }
++
++  /** Picture size on the stage: the video fitted inside the canvas. */
++  outSize () {
++    let project = this.props.editor.project;
++    let { videoW, videoH, smaller } = this.state;
++    if (!videoW || !videoH) return { w: project.width, h: project.height, fit: 1 };
++    let fit = Math.min(project.width / videoW, project.height / videoH);
++    let w = videoW * fit, h = videoH * fit;
++    let res = smaller ? 0.5 : 1;
++    return { w: Math.max(1, Math.round(w * res)), h: Math.max(1, Math.round(h * res)), stageW: w, stageH: h };
++  }
++
++  estimateMB () {
++    let { w, h } = this.outSize();
++    let bytesPerFrame = w * h * 0.16;   // rough size of a JPEG picture from video
++    let mb = (this.frameCount() * bytesPerFrame) / (1024 * 1024);
++    return Math.max(0.1, Math.round(mb * 10) / 10);
++  }
++
++  setStart = (t) => {
++    t = Math.max(0, Math.min(this.state.duration, Number(t) || 0));
++    let end = Math.max(this.state.end, t);
++    end = Math.min(end, t + this.maxSeconds());
++    this.setState({ start: Math.round(t * 10) / 10, end: Math.round(end * 10) / 10 });
++  }
++
++  setEnd = (t) => {
++    t = Math.max(0, Math.min(this.state.duration, Number(t) || 0));
++    let start = Math.min(this.state.start, t);
++    start = Math.max(start, t - this.maxSeconds());
++    this.setState({ start: Math.round(start * 10) / 10, end: Math.round(t * 10) / 10 });
++  }
++
++  /* ---------- making the layer ---------- */
++
++  go = async () => {
++    let editor = this.props.editor;
++    let Wick = window.Wick;
++    let paper = window.paper;
++    let project = editor.project;
++    let { start, end, opacity, withSound, referenceOnly } = this.state;
++    let count = this.frameCount();
++    if (!count) return;
++    let step = this.step();
++    let fps = this.fps();
++    let size = this.outSize();
++    this.setState({ working: true, progress: 0, stage: 'Getting the pictures from the video...' });
++
++    // 1. Pictures
++    let video = document.createElement('video');
++    video.muted = true;
++    video.playsInline = true;
++    video.setAttribute('playsinline', '');
++    video.preload = 'auto';
++    // Kept on the page (out of sight) so every browser decodes its pictures.
++    video.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:180px;opacity:0;pointer-events:none';
++    document.body.appendChild(video);
++    video.src = this.state.url;
++    await new Promise(resolve => {
++      if (video.readyState >= 2) return resolve();
++      video.addEventListener('loadeddata', resolve, { once: true });
++      video.addEventListener('error', resolve, { once: true });
++      setTimeout(resolve, 8000);
++    });
++    // iPad Safari only hands out pictures after the video has played a moment.
++    try { await video.play(); video.pause(); } catch (e) { /* fine */ }
++
++    let canvas = document.createElement('canvas');
++    canvas.width = size.w;
++    canvas.height = size.h;
++    let ctx = canvas.getContext('2d');
++    let pictures = [];
++    for (let i = 0; i < count; i++) {
++      if (this.cancelled) { video.remove(); return; }
++      let t = Math.min(end - 0.001, start + (i * step) / fps);
++      await seekTo(video, Math.max(0, t));
++      ctx.fillStyle = '#000';
++      ctx.fillRect(0, 0, size.w, size.h);
++      try { ctx.drawImage(video, 0, 0, size.w, size.h); } catch (e) { /* skip */ }
++      pictures.push(canvas.toDataURL('image/jpeg', 0.78));
++      this.setState({ progress: Math.round(((i + 1) / count) * 85) });
++      if (i % 8 === 7) await wait(0);
++    }
++    video.removeAttribute('src');
++    video.load();
++    video.remove();
++
++    // 2. The layer, at the bottom, one picture per frame
++    this.setState({ stage: 'Putting them on the timeline...' });
++    let tl = project.activeTimeline;
++    let layer = new Wick.Layer({ name: 'Video: ' + this.name });
++    tl.addLayer(layer);
++    layer.move(tl.layers.length - 1);
++    if (referenceOnly) layer.isGuide = true;
++    tl.deferFrameGapResolve();
++    let scale = size.stageW / size.w;
++    for (let i = 0; i < pictures.length; i++) {
++      if (this.cancelled) { layer.remove(); tl._waitToFillFrameGaps = false; editor.projectDidChange({ actionName: 'Stop adding video', skipHistory: true }); return; }
++      let src = pictures[i];
++      let asset = new Wick.ImageAsset({ filename: this.name + '_' + String(i + 1).padStart(3, '0') + '.jpg', src: src });
++      project.addAsset(asset);
++      let img = new Image();
++      await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; img.src = src; });
++      let raster = new paper.Raster(img);
++      raster.remove();
++      if (scale !== 1) raster.scale(scale);
++      raster.position = new paper.Point(project.width / 2, project.height / 2);
++      raster.opacity = opacity / 100;
++      let path = new Wick.Path({ json: Wick.View.Path.exportJSON(raster), project: project });
++      let frame = new Wick.Frame({ start: 1 + i * step, end: (i + 1) * step });
++      layer.addFrame(frame);
++      frame.addPath(path);
++      if (i % 10 === 9) {
++        this.setState({ progress: 85 + Math.round(((i + 1) / pictures.length) * 10) });
++        await wait(0);
++      }
++    }
++    tl._waitToFillFrameGaps = false;
++    layer.locked = true;
++    tl.activeLayerIndex = 0;
++    editor.projectDidChange({ actionName: 'Add video' });
++
++    // 3. Sound
++    let soundNote = '';
++    if (withSound) {
++      this.setState({ stage: 'Getting the sound...', progress: 96 });
++      try {
++        let buf = await this.props.file.arrayBuffer();
++        let AC = window.AudioContext || window.webkitAudioContext;
++        let ac = new AC();
++        let audio = await new Promise((resolve, reject) => {
++          let p = ac.decodeAudioData(buf, resolve, reject);
++          if (p && p.then) p.then(resolve, reject);
++        });
++        let rate = audio.sampleRate;
++        let a = Math.floor(start * rate), b = Math.min(audio.length, Math.floor(end * rate));
++        let channels = [];
++        for (let c = 0; c < Math.min(2, audio.numberOfChannels); c++) channels.push(audio.getChannelData(c).slice(a, b));
++        if (ac.close) ac.close();
++        if (b > a) {
++          let wav = encodeWav(channels, rate);
++          let file = new File([wav], this.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-sound.wav', { type: 'audio/wav' });
++          let keep = tl.playheadPosition;
++          tl.playheadPosition = 1;
++          editor.addLibrarySound(file, this.name + ' (sound)', (b - a) / rate);
++          tl.playheadPosition = keep;
++        }
++      } catch (e) {
++        console.warn('Video sound:', e);
++        soundNote = " (This video's sound couldn't be read, so it was left out.)";
++      }
++    }
++
++    let mb = pictures.reduce((n, s) => n + s.length * 0.75, 0) / (1024 * 1024);
++    let sizeNote = mb > SAVE_LIMIT_MB * 0.8
++      ? ' Heads up: the video adds about ' + Math.round(mb) + ' MB, and online saving tops out at ' + SAVE_LIMIT_MB + ' MB. Saving to the iPad still works.'
++      : '';
++    editor.toast('Added ' + pictures.length + ' video frames on the "Video" layer' +
++      (referenceOnly ? ' (a guide layer: you see it, exports leave it out)' : '') + '.' + soundNote + sizeNote, 'success');
++    this.props.onClose();
++  }
++
++  render () {
++    let { url, ready, failed, duration, start, end, everyOther, smaller, opacity, withSound, referenceOnly, working, progress, stage } = this.state;
++    let fps = this.fps();
++    let count = this.frameCount();
++    let mb = this.estimateMB();
++    let tooLong = duration > this.maxSeconds();
++    return ReactDOM.createPortal(
++      <div className='video-import-overlay' role='dialog' aria-label='Add a video to draw over'>
++        <div className='video-import'>
++          <div className='video-import-title'>Add a video to draw over</div>
++          {failed
++            ? <div className='video-import-error'>This video can't be opened here. Try an MP4 or a video from the Photos app.</div>
++            : <video ref={v => { this.preview = v; }} className='video-import-preview' src={url} controls muted playsInline
++                onLoadedMetadata={this.loaded} onError={this.failed} />}
++          {ready && !working &&
++            <div className='video-import-options'>
++              <div className='video-import-row'>
++                <label>Start <input type='number' min='0' step='0.1' max={duration} value={start} onChange={e => this.setStart(e.target.value)} /> s</label>
++                <button className='video-import-small' onClick={() => this.setStart(this.preview.currentTime)}>Start here</button>
++                <label>End <input type='number' min='0' step='0.1' max={duration} value={end} onChange={e => this.setEnd(e.target.value)} /> s</label>
++                <button className='video-import-small' onClick={() => this.setEnd(this.preview.currentTime)}>End here</button>
++                <span className='video-import-hint'>of {Math.round(duration * 10) / 10} s</span>
++              </div>
++              {tooLong && <div className='video-import-hint'>Up to {Math.round(this.maxSeconds())} seconds at a time. Pick the part you want to animate over.</div>}
++              <div className='video-import-row'>
++                <span className='video-import-label'>Frames</span>
++                <button className={'video-import-choice' + (!everyOther ? ' on' : '')} onClick={() => this.setState({ everyOther: false }, () => this.setEnd(this.state.end))}>Every frame ({fps} per second)</button>
++                <button className={'video-import-choice' + (everyOther ? ' on' : '')} onClick={() => this.setState({ everyOther: true })}>On 2s ({Math.round(fps / 2)} per second)</button>
++              </div>
++              <div className='video-import-row'>
++                <span className='video-import-label'>See-through</span>
++                <input type='range' min='15' max='100' value={opacity} onChange={e => this.setState({ opacity: Number(e.target.value) })} aria-label='Video opacity' />
++                <span>{opacity}%</span>
++              </div>
++              <div className='video-import-row video-import-checks'>
++                <label><input type='checkbox' checked={withSound} onChange={e => this.setState({ withSound: e.target.checked })} /> Bring the sound too</label>
++                <label><input type='checkbox' checked={referenceOnly} onChange={e => this.setState({ referenceOnly: e.target.checked })} /> Guide only (leave the video out of exports)</label>
++                <label><input type='checkbox' checked={smaller} onChange={e => this.setState({ smaller: e.target.checked })} /> Smaller file (softer picture)</label>
++              </div>
++              <div className={'video-import-summary' + (mb > SAVE_LIMIT_MB * 0.8 ? ' video-import-warn' : '')}>
++                {count} frames, about {mb} MB.
++                {mb > SAVE_LIMIT_MB * 0.8 && ' That\'s close to the ' + SAVE_LIMIT_MB + ' MB online save limit. Try a shorter part, On 2s, or Smaller file.'}
++              </div>
++            </div>}
++          {working &&
++            <div className='video-import-progress'>
++              <div className='video-import-bar'><span style={{ width: progress + '%' }} /></div>
++              <div>{stage}</div>
++            </div>}
++          <div className='video-import-actions'>
++            <button className='video-import-go' disabled={!ready || working || !count} onClick={this.go}>{working ? 'Working...' : 'Add to my animation'}</button>
++            <button className='video-import-cancel' onClick={this.props.onClose}>{working ? 'Stop' : 'Cancel'}</button>
++          </div>
++        </div>
++      </div>,
++      document.body
++    );
++  }
++}
+diff --git a/src/Editor/Modals/VideoImport/_videoimport.scss b/src/Editor/Modals/VideoImport/_videoimport.scss
+new file mode 100644
+index 00000000..3e7406ae
+--- /dev/null
++++ b/src/Editor/Modals/VideoImport/_videoimport.scss
+@@ -0,0 +1,38 @@
++.video-import-overlay {
++  position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, 0.6);
++  display: flex; align-items: center; justify-content: center; padding: 12px;
++}
++.video-import {
++  width: min(640px, 100%); max-height: calc(100vh - 24px); overflow-y: auto;
++  background: #2b2b2b; color: #eee; border-radius: 14px; padding: 16px;
++  font-family: 'Nunito Sans', sans-serif; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
++  display: flex; flex-direction: column; gap: 10px;
++}
++.video-import-title { font-size: 20px; font-weight: bold; }
++.video-import-preview { width: 100%; max-height: 300px; background: #000; border-radius: 8px; }
++.video-import-error { padding: 20px; background: #3a2a2a; border-radius: 8px; }
++.video-import-options { display: flex; flex-direction: column; gap: 10px; }
++.video-import-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px;
++  input[type=number] { width: 70px; height: 32px; border-radius: 6px; border: none; padding: 0 6px; background: #444; color: #fff; font-size: 15px; }
++  input[type=range] { flex: 1; min-width: 140px; }
++}
++.video-import-checks { flex-direction: column; align-items: flex-start; gap: 6px;
++  label { display: flex; align-items: center; gap: 8px; }
++  input { width: 20px; height: 20px; }
++}
++.video-import-label { font-weight: bold; min-width: 90px; }
++.video-import-hint { font-size: 12px; opacity: 0.75; }
++.video-import-small, .video-import-choice {
++  height: 32px; padding: 0 12px; border: none; border-radius: 16px; background: rgba(255, 255, 255, 0.12);
++  color: #eee; font-weight: bold; cursor: pointer; touch-action: manipulation;
++}
++.video-import-choice.on { background: #1EE29A; color: #222; }
++.video-import-summary { font-size: 14px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }
++.video-import-warn { background: rgba(255, 182, 72, 0.2); }
++.video-import-progress { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
++.video-import-bar { height: 10px; border-radius: 5px; background: #444; overflow: hidden;
++  span { display: block; height: 100%; background: #1EE29A; transition: width 0.2s; } }
++.video-import-actions { display: flex; gap: 10px; justify-content: flex-end; }
++.video-import-go { height: 44px; padding: 0 20px; border: none; border-radius: 22px; background: #1EE29A; color: #222; font-weight: bold; font-size: 16px; cursor: pointer; }
++.video-import-go:disabled { opacity: 0.5; }
++.video-import-cancel { height: 44px; padding: 0 18px; border: none; border-radius: 22px; background: rgba(255, 255, 255, 0.12); color: #eee; font-weight: bold; cursor: pointer; }
 diff --git a/src/Editor/Modals/WelcomeMessage/WelcomeMessage.jsx b/src/Editor/Modals/WelcomeMessage/WelcomeMessage.jsx
-index bbd6314..c2a1cfe 100644
+index bbd6314b..c2a1cfe4 100644
 --- a/src/Editor/Modals/WelcomeMessage/WelcomeMessage.jsx
 +++ b/src/Editor/Modals/WelcomeMessage/WelcomeMessage.jsx
 @@ -36,9 +36,9 @@ class WelcomeModal extends Component {
@@ -7423,8 +7863,54 @@ index bbd6314..c2a1cfe 100644
              <div id="welcome-modal-footer">
                <div id="welcome-modal-accept">
                  <ActionButton
+diff --git a/src/Editor/Panels/AssetLibrary/AssetLibrary.jsx b/src/Editor/Panels/AssetLibrary/AssetLibrary.jsx
+index 1fcbd480..2e4d8fba 100644
+--- a/src/Editor/Panels/AssetLibrary/AssetLibrary.jsx
++++ b/src/Editor/Panels/AssetLibrary/AssetLibrary.jsx
+@@ -114,6 +114,14 @@ class AssetLibrary extends Component {
+             icon="upload"
+             tooltip="Upload Assets" />
+         </div>
++        <div className="btn-asset-video">
++          <ActionButton
++            color="upload"
++            action={() => this.props.openVideoImport && this.props.openVideoImport()}
++            id="button-asset-video"
++            icon="video"
++            tooltip="Add a video to draw over" />
++        </div>
+       </div>
+     )
+   }
+diff --git a/src/Editor/Panels/AssetLibrary/_assetlibrary.scss b/src/Editor/Panels/AssetLibrary/_assetlibrary.scss
+index 7b4dbaf9..6460978e 100644
+--- a/src/Editor/Panels/AssetLibrary/_assetlibrary.scss
++++ b/src/Editor/Panels/AssetLibrary/_assetlibrary.scss
+@@ -48,6 +48,8 @@ $filter-height: 40px;
+   display: inline-flex;
+   align-items: center;
+   width: 200px;
++  min-width: 0;
++  flex-shrink: 1;
+ }
+ 
+ .btn-asset-builtin {
+@@ -55,6 +57,13 @@ $filter-height: 40px;
+   height: $upload-button-height;
+ }
+ 
++.btn-asset-video {
++  width: $upload-button-height;
++  height: $upload-button-height;
++  margin-left: 5px;
++  flex-shrink: 0;
++}
++
+ .btn-asset-upload {
+   width: $upload-button-height;
+   height: $upload-button-height;
 diff --git a/src/Editor/Panels/MenuBar/MenuBar.jsx b/src/Editor/Panels/MenuBar/MenuBar.jsx
-index 907061f..379ac2f 100644
+index 907061fa..379ac2ff 100644
 --- a/src/Editor/Panels/MenuBar/MenuBar.jsx
 +++ b/src/Editor/Panels/MenuBar/MenuBar.jsx
 @@ -22,8 +22,19 @@ import './_menubar.scss';
@@ -7481,7 +7967,7 @@ index 907061f..379ac2f 100644
              text="save"
              action={this.props.exportProjectAsWickFile}
 diff --git a/src/Editor/Panels/MobileContainer/MobileContainer.jsx b/src/Editor/Panels/MobileContainer/MobileContainer.jsx
-index 19db41e..c63f0da 100644
+index 19db41eb..c63f0da7 100644
 --- a/src/Editor/Panels/MobileContainer/MobileContainer.jsx
 +++ b/src/Editor/Panels/MobileContainer/MobileContainer.jsx
 @@ -61,7 +61,8 @@ class MobileContainer extends Component {
@@ -7495,7 +7981,7 @@ index 19db41e..c63f0da 100644
              </Fragment>
          )
 diff --git a/src/Editor/Panels/Timeline/Timeline.jsx b/src/Editor/Panels/Timeline/Timeline.jsx
-index 719cfcd..9f17c7a 100644
+index 719cfcd3..9f17c7ad 100644
 --- a/src/Editor/Panels/Timeline/Timeline.jsx
 +++ b/src/Editor/Panels/Timeline/Timeline.jsx
 @@ -23,10 +23,20 @@ import { DropTarget } from 'react-dnd';
@@ -7581,7 +8067,7 @@ index 719cfcd..9f17c7a 100644
    }
 diff --git a/src/Editor/Panels/Timeline/TimelineTools/TimelineTools.jsx b/src/Editor/Panels/Timeline/TimelineTools/TimelineTools.jsx
 new file mode 100644
-index 0000000..3ad51b8
+index 00000000..3ad51b84
 --- /dev/null
 +++ b/src/Editor/Panels/Timeline/TimelineTools/TimelineTools.jsx
 @@ -0,0 +1,231 @@
@@ -7818,7 +8304,7 @@ index 0000000..3ad51b8
 +}
 diff --git a/src/Editor/Panels/Timeline/TimelineTools/_timelinetools.scss b/src/Editor/Panels/Timeline/TimelineTools/_timelinetools.scss
 new file mode 100644
-index 0000000..6c450fa
+index 00000000..6c450fa4
 --- /dev/null
 +++ b/src/Editor/Panels/Timeline/TimelineTools/_timelinetools.scss
 @@ -0,0 +1,178 @@
@@ -8002,7 +8488,7 @@ index 0000000..6c450fa
 +}
 diff --git a/src/Editor/Panels/Timeline/layerModeMenu.js b/src/Editor/Panels/Timeline/layerModeMenu.js
 new file mode 100644
-index 0000000..12a569e
+index 00000000..12a569e5
 --- /dev/null
 +++ b/src/Editor/Panels/Timeline/layerModeMenu.js
 @@ -0,0 +1,77 @@
@@ -8084,7 +8570,7 @@ index 0000000..12a569e
 +  }, 0);
 +}
 diff --git a/src/Editor/Panels/Toolbox/ToolSettings/ToolSettings.jsx b/src/Editor/Panels/Toolbox/ToolSettings/ToolSettings.jsx
-index 96051eb..8e1bfa1 100644
+index 96051eb0..8e1bfa13 100644
 --- a/src/Editor/Panels/Toolbox/ToolSettings/ToolSettings.jsx
 +++ b/src/Editor/Panels/Toolbox/ToolSettings/ToolSettings.jsx
 @@ -61,8 +61,22 @@ class ToolSettings extends Component {
@@ -8112,7 +8598,7 @@ index 96051eb..8e1bfa1 100644
    }
  
 diff --git a/src/Editor/Panels/Toolbox/ToolSettings/_toolsettings.scss b/src/Editor/Panels/Toolbox/ToolSettings/_toolsettings.scss
-index d54f414..840b8c7 100644
+index d54f4141..840b8c7e 100644
 --- a/src/Editor/Panels/Toolbox/ToolSettings/_toolsettings.scss
 +++ b/src/Editor/Panels/Toolbox/ToolSettings/_toolsettings.scss
 @@ -24,3 +24,22 @@ $setting-height: 70px;
@@ -8139,7 +8625,7 @@ index d54f414..840b8c7 100644
 +.transform-scope-on { background: #1EE29A; color: #222; }
 +.transform-scope-btn:focus { outline: none; }
 diff --git a/src/Editor/Util/ToolIcon/ToolIcon.jsx b/src/Editor/Util/ToolIcon/ToolIcon.jsx
-index 1ff89a2..28be8dc 100644
+index 1ff89a25..824e13b3 100644
 --- a/src/Editor/Util/ToolIcon/ToolIcon.jsx
 +++ b/src/Editor/Util/ToolIcon/ToolIcon.jsx
 @@ -19,6 +19,7 @@
@@ -8150,7 +8636,15 @@ index 1ff89a2..28be8dc 100644
  
  // Tools
  import iconBrush from 'resources/toolbar-icons/brush.svg';
-@@ -184,7 +185,7 @@ import iconCodeBack from 'resources/code-icons/back.svg';
+@@ -75,6 +76,7 @@ import iconClose from 'resources/tool-icons/close.svg';
+ import iconRecenter from 'resources/tool-icons/recenter.svg';
+ import iconAdd from 'resources/asset-library-icons/add.svg';
+ import iconUpload from 'resources/asset-library-icons/upload.svg';
++import iconVideo from 'resources/asset-library-icons/video.svg';
+ import iconSubtract from 'resources/tool-icons/subtract.svg';
+ import iconIntersect from 'resources/tool-icons/intersect.svg';
+ import iconUnite from 'resources/tool-icons/unite.svg';
+@@ -184,7 +186,7 @@ import iconCodeBack from 'resources/code-icons/back.svg';
  // Support Us
  import iconRedHeart from 'resources/support-us-icons/red-heart.svg';
  
@@ -8159,7 +8653,15 @@ index 1ff89a2..28be8dc 100644
    "brush":iconBrush,
    "cursor":iconCursor,
    "ellipse":iconEllipse,
-@@ -331,6 +332,8 @@ var classNames = require('classnames');
+@@ -207,6 +209,7 @@ const icons = {
+   "clip": iconClip,
+   "leaveUp": iconLeaveUp,
+   "upload": iconUpload,
++  "video": iconVideo,
+   "action": iconAction,
+   "breakApart": iconBreakApart,
+   "breakApart-dark": iconBreakApartDark,
+@@ -331,6 +334,8 @@ var classNames = require('classnames');
  
  class ToolIcon extends Component {
    getSource() {
@@ -8169,7 +8671,7 @@ index 1ff89a2..28be8dc 100644
        return icons[this.props.name];
      } else {
 diff --git a/src/Editor/Util/WickInput/WickButton/WickButton.jsx b/src/Editor/Util/WickInput/WickButton/WickButton.jsx
-index 6c1b02e..f440557 100644
+index 6c1b02e8..f440557d 100644
 --- a/src/Editor/Util/WickInput/WickButton/WickButton.jsx
 +++ b/src/Editor/Util/WickInput/WickButton/WickButton.jsx
 @@ -1,5 +1,5 @@
@@ -8192,7 +8694,7 @@ index 6c1b02e..f440557 100644
        {props.children}
      </button>
 diff --git a/src/Editor/_wickbrand.scss b/src/Editor/_wickbrand.scss
-index f156841..8a781f0 100644
+index f1568416..8a781f0d 100644
 --- a/src/Editor/_wickbrand.scss
 +++ b/src/Editor/_wickbrand.scss
 @@ -241,6 +241,7 @@ a:hover {
@@ -8205,7 +8707,7 @@ index f156841..8a781f0 100644
  .mobile-menu-overlay {
 diff --git a/src/cloud/cloud.js b/src/cloud/cloud.js
 new file mode 100644
-index 0000000..90e98b8
+index 00000000..90e98b89
 --- /dev/null
 +++ b/src/cloud/cloud.js
 @@ -0,0 +1,726 @@
@@ -8936,7 +9438,7 @@ index 0000000..90e98b8
 +window.wickCloud = cloud;
 +export default cloud;
 diff --git a/src/files/filehandler.js b/src/files/filehandler.js
-index 836a3cd..79943e5 100644
+index 836a3cdf..79943e59 100644
 --- a/src/files/filehandler.js
 +++ b/src/files/filehandler.js
 @@ -47,6 +47,35 @@ export default function initializeDefaultFileHandlers() {
@@ -9015,7 +9517,7 @@ index 836a3cd..79943e5 100644
        }
  
 diff --git a/src/index.css b/src/index.css
-index 0315e0e..4f0b2c7 100644
+index 0315e0e0..4f0b2c77 100644
 --- a/src/index.css
 +++ b/src/index.css
 @@ -40,3 +40,63 @@ body {
@@ -9082,9 +9584,16 @@ index 0315e0e..4f0b2c7 100644
 +.layer-mode-title { font-size: 14px; font-weight: bold; }
 +.layer-mode-current .layer-mode-title::after { content: '  \2713'; color: #1EE29A; }
 +.layer-mode-note { font-size: 12px; color: #bbb; }
+diff --git a/src/resources/asset-library-icons/video.svg b/src/resources/asset-library-icons/video.svg
+new file mode 100644
+index 00000000..55282ecb
+--- /dev/null
++++ b/src/resources/asset-library-icons/video.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><rect x="2" y="5" width="14" height="14" rx="2.5" fill="none" stroke="#CCCCCC" stroke-width="2"/><path d="M16 10.2 L22 6.8 V17.2 L16 13.8 Z" fill="#CCCCCC"/><path d="M7 9.2 L12 12 L7 14.8 Z" fill="#CCCCCC"/></svg>
 diff --git a/src/resources/timeline-icons/guide-layer.svg b/src/resources/timeline-icons/guide-layer.svg
 new file mode 100644
-index 0000000..ab6ae70
+index 00000000..ab6ae706
 --- /dev/null
 +++ b/src/resources/timeline-icons/guide-layer.svg
 @@ -0,0 +1,5 @@
@@ -9095,7 +9604,7 @@ index 0000000..ab6ae70
 +</svg>
 diff --git a/src/resources/timeline-icons/guides-off.svg b/src/resources/timeline-icons/guides-off.svg
 new file mode 100644
-index 0000000..b46a220
+index 00000000..b46a2204
 --- /dev/null
 +++ b/src/resources/timeline-icons/guides-off.svg
 @@ -0,0 +1,5 @@
@@ -9106,7 +9615,7 @@ index 0000000..b46a220
 +</svg>
 diff --git a/src/resources/timeline-icons/guides-on.svg b/src/resources/timeline-icons/guides-on.svg
 new file mode 100644
-index 0000000..9b56450
+index 00000000..9b564503
 --- /dev/null
 +++ b/src/resources/timeline-icons/guides-on.svg
 @@ -0,0 +1,5 @@
@@ -9117,14 +9626,14 @@ index 0000000..9b56450
 +</svg>
 diff --git a/src/resources/timeline-icons/layer-mode.svg b/src/resources/timeline-icons/layer-mode.svg
 new file mode 100644
-index 0000000..0919c1f
+index 00000000..0919c1f9
 --- /dev/null
 +++ b/src/resources/timeline-icons/layer-mode.svg
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><rect x="2.5" y="2.5" width="13" height="13" rx="2" fill="#222"/><circle cx="14.5" cy="14.5" r="7" fill="none" stroke="#222" stroke-width="2.4"/><circle cx="14.5" cy="14.5" r="3" fill="#222"/></svg>
 diff --git a/src/resources/timeline-icons/mode-overwrite-off.svg b/src/resources/timeline-icons/mode-overwrite-off.svg
 new file mode 100644
-index 0000000..b4fedaf
+index 00000000..b4fedaf2
 --- /dev/null
 +++ b/src/resources/timeline-icons/mode-overwrite-off.svg
 @@ -0,0 +1,4 @@
@@ -9134,7 +9643,7 @@ index 0000000..b4fedaf
 +</svg>
 diff --git a/src/resources/timeline-icons/mode-overwrite-on.svg b/src/resources/timeline-icons/mode-overwrite-on.svg
 new file mode 100644
-index 0000000..3ff3638
+index 00000000..3ff36389
 --- /dev/null
 +++ b/src/resources/timeline-icons/mode-overwrite-on.svg
 @@ -0,0 +1,4 @@
@@ -9144,7 +9653,7 @@ index 0000000..3ff3638
 +</svg>
 diff --git a/src/resources/timeline-icons/mode-push-off.svg b/src/resources/timeline-icons/mode-push-off.svg
 new file mode 100644
-index 0000000..94e4cbc
+index 00000000..94e4cbc8
 --- /dev/null
 +++ b/src/resources/timeline-icons/mode-push-off.svg
 @@ -0,0 +1,5 @@
@@ -9155,7 +9664,7 @@ index 0000000..94e4cbc
 +</svg>
 diff --git a/src/resources/timeline-icons/mode-push-on.svg b/src/resources/timeline-icons/mode-push-on.svg
 new file mode 100644
-index 0000000..dc24ffb
+index 00000000..dc24ffbb
 --- /dev/null
 +++ b/src/resources/timeline-icons/mode-push-on.svg
 @@ -0,0 +1,5 @@
